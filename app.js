@@ -155,7 +155,7 @@
   const suggestFor = (ex) => P.suggest(ex, logsFor(ex.id));
 
   /* ---------- navigation ---------- */
-  const VIEWS = { today: renderToday, log: renderLog, history: renderHistory, progress: renderProgress, settings: renderSettings };
+  const VIEWS = { today: renderToday, log: renderLog, history: renderHistory, progress: renderProgress, settings: renderSettings, help: renderHelp };
   function show(view, arg) {
     Object.keys(VIEWS).forEach((v) => { $('#view-' + v).hidden = v !== view; });
     document.querySelectorAll('.tabs button').forEach((b) => {
@@ -180,8 +180,19 @@
     root.replaceChildren();
     if (!state.exercises.length) {
       root.append(h('div', { class: 'card' },
-        h('h3', {}, 'Welcome'),
-        h('p', { class: 'muted' }, 'Add the exercises you train, log each session, and this app tells you when to add weight, reps or sets.'),
+        h('h3', {}, 'Welcome to Progression Coach'),
+        h('p', { class: 'muted' }, 'A private workout tracker that helps you decide when to add weight, reps, or sets.'),
+        h('div', { class: 'welcome-steps' },
+          h('div', { class: 'welcome-step' },
+            h('strong', {}, '1. Add exercises'),
+            h('p', {}, 'Start with the sample exercises or add the ones you train.')),
+          h('div', { class: 'welcome-step' },
+            h('strong', {}, '2. Track a workout'),
+            h('p', {}, 'Quick log after training, or start a live workout to log sets with a rest timer.')),
+          h('div', { class: 'welcome-step' },
+            h('strong', {}, '3. Follow your progress'),
+            h('p', {}, 'Today gives next-session advice; History and Progress show how you are doing.'))),
+        h('p', { class: 'muted' }, 'No account needed. Your workout data stays on this device. Tap ? Help anytime for details.'),
         h('div', { class: 'row' },
           h('button', { class: 'btn', onclick: addStarter }, 'Add starter exercises'),
           h('button', { class: 'btn secondary', onclick: () => show('settings') }, 'Add my own'))));
@@ -214,6 +225,33 @@
               onclick: (ev) => openSwap(ex, ev.currentTarget.closest('.card')) }, 'Busy?'))));
       });
     });
+  }
+
+  function renderHelp() {
+    const root = $('#view-help');
+    root.replaceChildren(
+      h('div', { class: 'card' },
+        h('h3', {}, 'How to use Progression Coach'),
+        h('p', { class: 'muted' }, 'Your training data is stored on this device. No account or internet connection is needed to use the app.')),
+      h('div', { class: 'card' },
+        h('h3', {}, 'Quick log or live workout?'),
+        h('p', {}, h('strong', {}, 'Quick log'), ' is for after training: enter all set reps, then tap Save quick log.'),
+        h('p', {}, h('strong', {}, 'Start workout'), ' is for training in real time: log reps after each set. The rest timer starts between sets; save when finished.')),
+      h('div', { class: 'card' },
+        h('h3', {}, "Today's advice"),
+        h('ul', {},
+          h('li', {}, h('strong', {}, 'Add weight / Add reps / Add a set'), ': follow the target shown for your next session.'),
+          h('li', {}, h('strong', {}, 'Repeat'), ': stay at the same weight until all sets reach your rep range.'),
+          h('li', {}, h('strong', {}, 'Deload'), ': reduce the weight and rebuild after repeated tough sessions.'),
+          h('li', {}, h('strong', {}, 'Plateau'), ': progress has stalled; consider a small deload or adjusting your rep range.'))),
+      h('div', { class: 'card' },
+        h('h3', {}, 'Machine busy?'),
+        h('p', {}, 'Tap Busy? on an exercise in Today to see alternatives for the same muscle, prioritizing different equipment.')),
+      h('div', { class: 'card' },
+        h('h3', {}, 'History, Progress, and backups'),
+        h('p', {}, 'History lists saved sessions; Progress charts estimated strength over time. In Settings, export a backup regularly before changing phones or clearing browser data.')),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn secondary', onclick: () => show('today') }, 'Back to Today')));
   }
 
   function openSwap(ex, card) {
@@ -705,6 +743,7 @@
   }
 
   /* ---------- start ---------- */
+  $('#help-button').addEventListener('click', () => show('help'));
   document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
   show('today');
   maybeNotify();

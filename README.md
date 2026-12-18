@@ -6,6 +6,7 @@ to tell you exactly what to do next time.
 
 - **Machine busy?** Get same-muscle exercise alternatives, prioritizing different equipment.
 - **Workout aid:** Log sets as you train, with a rest timer between sets; quick logging remains available.
+- **Easy to learn:** A first-run setup guide and in-app Help remain available throughout the app.
 - **Zero cost:** static files only. Host free on GitHub Pages, Netlify or Cloudflare Pages.
 - **Private:** no accounts, no server, no analytics, no third-party scripts. Data stays on the user's device.
 - **Safe by design:** strict Content Security Policy, no `innerHTML`, validated imports, no dependencies.
@@ -16,7 +17,7 @@ to tell you exactly what to do next time.
 | File | Purpose |
 |---|---|
 | `index.html` | Page shell + Content Security Policy |
-| `app.js` | UI, storage, backup/restore, reminders |
+| `app.js` | UI, storage, backup/restore, reminders, and in-app Help |
 | `progression.js` | The progression rules (pure functions, unit tested) |
 | `styles.css` | Mobile-first styling, automatic dark mode |
 | `sw.js` | Offline cache (service worker) |

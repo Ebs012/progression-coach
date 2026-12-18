@@ -2,6 +2,7 @@
 
 Progression Coach tells you **when to lift heavier, do more reps, or add a set**, so you keep getting
 stronger instead of repeating the same workout. Your data stays on your phone. There is no account.
+Tap **? Help** in the header whenever you need a refresher; it is available from every screen.
 
 ## 1. Install it (30 seconds)
 

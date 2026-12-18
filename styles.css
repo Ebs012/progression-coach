@@ -16,8 +16,16 @@ body {
   font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   padding-bottom: calc(70px + env(safe-area-inset-bottom));
 }
-.top { padding: 14px 16px; background: #0f172a; color: #fff; padding-top: calc(14px + env(safe-area-inset-top)); }
+.top {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px; background: #0f172a; color: #fff; padding-top: calc(14px + env(safe-area-inset-top));
+}
 .top h1 { margin: 0; font-size: 1.15rem; }
+.top-help {
+  min-height: 40px; padding: 6px 12px; border: 1px solid rgba(255,255,255,.6); border-radius: 8px;
+  background: transparent; color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+}
+.top-help:hover { background: rgba(255,255,255,.12); }
 main { max-width: 640px; margin: 0 auto; padding: 12px; }
 h2 { font-size: 1rem; margin: 18px 4px 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 h3 { margin: 0 0 4px; font-size: 1.05rem; }
@@ -66,6 +74,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .quick-log-info { margin-top: 16px; }
 .quick-log-info h3 { margin: 0 0 4px; }
 .quick-log-info p { margin: 0 0 8px; }
+.welcome-steps { display: grid; gap: 10px; margin: 14px 0; }
+.welcome-step { border-left: 3px solid var(--accent); padding-left: 10px; }
+.welcome-step p { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
 .active-workout .row { margin-top: 8px; }
 .rest-timer { margin-bottom: 10px; }
 .rest-timer h3 { margin: 0; }

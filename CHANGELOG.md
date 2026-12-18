@@ -10,6 +10,10 @@ When you ship a change, also bump `CACHE` in `sw.js` so installed apps update.
 - Planned: PNG icons for the best Android install prompt.
 - Planned: optional free cloud sync.
 
+## [1.3.0] - 2026-12-19
+### Added
+- A clearer first-run welcome with setup steps and a persistent Help guide available from every screen.
+
 ## [1.2.0] - 2026-12-18
 ### Added
 - Set-by-set workout mode with an automatic rest timer between sets; quick logging remains available.
