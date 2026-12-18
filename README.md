@@ -5,6 +5,7 @@ Log each session (exercise, weight, date/time, sets, reps) and the app applies *
 to tell you exactly what to do next time.
 
 - **Machine busy?** Get same-muscle exercise alternatives, prioritizing different equipment.
+- **Workout aid:** Log sets as you train, with a rest timer between sets; quick logging remains available.
 - **Zero cost:** static files only. Host free on GitHub Pages, Netlify or Cloudflare Pages.
 - **Private:** no accounts, no server, no analytics, no third-party scripts. Data stays on the user's device.
 - **Safe by design:** strict Content Security Policy, no `innerHTML`, validated imports, no dependencies.

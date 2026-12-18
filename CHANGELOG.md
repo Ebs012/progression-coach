@@ -10,6 +10,11 @@ When you ship a change, also bump `CACHE` in `sw.js` so installed apps update.
 - Planned: PNG icons for the best Android install prompt.
 - Planned: optional free cloud sync.
 
+## [1.2.0] - 2026-12-18
+### Added
+- Set-by-set workout mode with an automatic rest timer between sets; quick logging remains available.
+- Named the starter squat exercise "Barbell Squat" for clarity.
+
 ## [1.1.0] - 2026-12-18
 ### Added
 - "Busy?" buttons suggest same-muscle exercise alternatives, prioritizing different equipment.

@@ -45,6 +45,55 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
 
+  const REST_DURATIONS = [30, 45, 60, 90, 120, 180];
+  const restTimer = { duration: 90, remaining: 90, endsAt: 0, running: false, interval: null, update: null };
+  let activeWorkout = null;
+  function restSecondsLeft() {
+    return restTimer.running
+      ? Math.max(0, Math.ceil((restTimer.endsAt - Date.now()) / 1000))
+      : restTimer.remaining;
+  }
+  function formatRestTime(seconds) {
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  }
+  function updateRestTimer() {
+    if (restTimer.running) {
+      restTimer.remaining = restSecondsLeft();
+      if (restTimer.remaining === 0) {
+        restTimer.running = false;
+        clearInterval(restTimer.interval);
+        restTimer.interval = null;
+        if (activeWorkout) activeWorkout.resting = false;
+        toast('Rest timer complete.');
+      }
+    }
+    if (restTimer.update) restTimer.update();
+    if (activeWorkout && activeWorkout.update) activeWorkout.update();
+  }
+  function startRestTimer() {
+    if (restTimer.running) return;
+    if (restTimer.remaining === 0) restTimer.remaining = restTimer.duration;
+    restTimer.endsAt = Date.now() + restTimer.remaining * 1000;
+    restTimer.running = true;
+    restTimer.interval = setInterval(updateRestTimer, 250);
+    updateRestTimer();
+  }
+  function pauseRestTimer() {
+    if (!restTimer.running) return;
+    restTimer.remaining = restSecondsLeft();
+    restTimer.running = false;
+    clearInterval(restTimer.interval);
+    restTimer.interval = null;
+    updateRestTimer();
+  }
+  function resetRestTimer() {
+    restTimer.running = false;
+    clearInterval(restTimer.interval);
+    restTimer.interval = null;
+    restTimer.remaining = restTimer.duration;
+    updateRestTimer();
+  }
+
   /* ---------- storage ---------- */
   const emptyState = () => ({ v: 1, unit: 'kg', notify: false, lastNotified: '', exercises: [], logs: [] });
 
@@ -194,14 +243,180 @@
     state.exercises.push(
       mk('Bench Press', 'Push', 6, 10, 3, 2.5), mk('Overhead Press', 'Push', 6, 10, 3, 2.5),
       mk('Barbell Row', 'Pull', 8, 12, 3, 2.5), mk('Lat Pulldown', 'Pull', 8, 12, 3, 2.5),
-      mk('Squat', 'Legs', 5, 8, 3, 5), mk('Romanian Deadlift', 'Legs', 8, 12, 3, 5));
+      mk('Barbell Squat', 'Legs', 5, 8, 3, 5), mk('Romanian Deadlift', 'Legs', 8, 12, 3, 5));
     save(); renderToday(); toast('Starter exercises added. Edit them in Settings.');
   }
 
   /* ---------- Log ---------- */
+  function skipRest() {
+    if (!activeWorkout || !activeWorkout.resting) return;
+    activeWorkout.resting = false;
+    if (restTimer.running) pauseRestTimer();
+    else updateRestTimer();
+  }
+
+  function restTimerControl() {
+    const duration = h('select', { id: 'rest-duration', 'aria-label': 'Rest timer duration', onchange: () => {
+      if (restTimer.running) return;
+      restTimer.duration = Number(duration.value);
+      restTimer.remaining = restTimer.duration;
+      updateRestTimer();
+    } }, REST_DURATIONS.map((seconds) =>
+      h('option', { value: seconds, selected: seconds === restTimer.duration },
+        seconds % 60 === 0
+          ? (seconds / 60) + ' minute' + (seconds === 60 ? '' : 's')
+          : seconds + ' seconds')));
+    const display = h('output', { class: 'rest-timer-display', 'aria-label': 'Time remaining' },
+      formatRestTime(restSecondsLeft()));
+    const status = h('span', { class: 'muted', 'aria-live': 'polite' });
+    const start = h('button', { class: 'btn small', type: 'button', onclick: startRestTimer }, 'Resume rest');
+    const pause = h('button', { class: 'btn secondary small', type: 'button', onclick: pauseRestTimer }, 'Pause');
+    const reset = h('button', { class: 'btn secondary small', type: 'button', onclick: resetRestTimer }, 'Reset');
+    const skip = h('button', { class: 'btn secondary small', type: 'button', onclick: skipRest }, 'Skip rest');
+    restTimer.update = () => {
+      const seconds = restSecondsLeft();
+      display.textContent = formatRestTime(seconds);
+      status.textContent = activeWorkout.resting
+        ? restTimer.running ? 'Resting before the next set' : 'Paused'
+        : activeWorkout.sets.length >= activeWorkout.plannedSets ? 'All planned sets logged'
+          : activeWorkout.sets.length ? 'Ready for the next set' : 'Timer starts after each set';
+      duration.disabled = restTimer.running;
+      start.hidden = !activeWorkout.resting || restTimer.running;
+      pause.hidden = !restTimer.running;
+      reset.hidden = !activeWorkout.resting;
+      skip.hidden = !activeWorkout.resting;
+    };
+    restTimer.update();
+    return h('section', { class: 'card rest-timer', 'aria-label': 'Rest timer' },
+      h('div', { class: 'row between' }, h('h3', {}, 'Rest timer'), display),
+      h('div', { class: 'row' },
+        h('div', { class: 'grow' }, h('label', { for: 'rest-duration' }, 'Duration'), duration),
+        start, pause, reset, skip),
+      status);
+  }
+
+  function renderActiveWorkout(root) {
+    const workout = activeWorkout;
+    const ex = exById(workout.exerciseId);
+    if (!ex) {
+      activeWorkout = null;
+      restTimer.update = null;
+      resetRestTimer();
+      toast('This exercise was removed. The workout was cancelled.');
+      renderLog();
+      return;
+    }
+
+    const progress = h('p', { class: 'muted', 'aria-live': 'polite' });
+    const repsInput = h('input', { id: 'active-reps', type: 'number', inputmode: 'numeric', min: '0', max: '200',
+      'aria-label': 'Reps for set ' + (workout.sets.length + 1), value: workout.pendingReps || '' });
+    const repsLabel = h('label', { for: 'active-reps' }, 'Reps completed for set ' + (workout.sets.length + 1));
+    repsInput.addEventListener('input', () => { workout.pendingReps = repsInput.value; });
+    const logSetButton = h('button', { class: 'btn', type: 'button' }, 'Log set');
+    const undoButton = h('button', { class: 'btn secondary small', type: 'button', hidden: true }, 'Undo last set');
+    const saveButton = h('button', { class: 'btn', type: 'button', hidden: true }, 'Save session');
+
+    function updateWorkoutControls() {
+      const complete = workout.sets.length >= workout.plannedSets;
+      repsInput.disabled = workout.resting || complete;
+      logSetButton.disabled = workout.resting || complete;
+      logSetButton.textContent = workout.resting ? 'Resting' :
+        complete ? 'All sets logged' : 'Log set ' + (workout.sets.length + 1);
+      repsLabel.textContent = complete ? 'All planned sets logged' :
+        'Reps completed for set ' + (workout.sets.length + 1);
+      repsLabel.hidden = complete;
+      repsInput.hidden = complete;
+      progress.textContent = workout.resting ? 'Rest before your next set.' :
+        complete ? 'All planned sets are complete. Save your session or undo the last set.' :
+          'Ready for set ' + (workout.sets.length + 1) + ' of ' + workout.plannedSets + '.';
+      undoButton.hidden = workout.sets.length === 0;
+      saveButton.hidden = workout.sets.length === 0;
+      saveButton.textContent = complete ? 'Save session' : 'Save logged sets';
+    }
+    workout.update = updateWorkoutControls;
+
+    logSetButton.addEventListener('click', () => {
+      if (workout.resting || workout.sets.length >= workout.plannedSets) return;
+      const raw = repsInput.value;
+      const reps = Number(raw);
+      if (raw === '' || !Number.isInteger(reps) || reps < 0 || reps > 200) {
+        toast('Enter a whole number of reps from 0 to 200.');
+        return;
+      }
+      workout.sets.push(reps);
+      workout.pendingReps = '';
+      workout.resting = workout.sets.length < workout.plannedSets;
+      restTimer.remaining = restTimer.duration;
+      renderLog(workout.exerciseId);
+      if (workout.resting) startRestTimer();
+    });
+    repsInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        logSetButton.click();
+      }
+    });
+
+    undoButton.addEventListener('click', () => {
+      workout.resting = false;
+      if (restTimer.running) pauseRestTimer();
+      workout.sets.pop();
+      workout.pendingReps = '';
+      restTimer.remaining = restTimer.duration;
+      renderLog(workout.exerciseId);
+    });
+
+    saveButton.addEventListener('click', () => {
+      if (!workout.sets.length) return;
+      if (workout.pendingReps && !confirm('Save only completed sets? The current unlogged reps will be discarded.')) return;
+      const logId = uid();
+      state.logs.push({ id: logId, exerciseId: ex.id, ts: workout.ts, weight: workout.weight, sets: workout.sets.slice() });
+      state.logs.sort((a, b) => a.ts.localeCompare(b.ts));
+      if (!save()) {
+        state.logs = state.logs.filter((log) => log.id !== logId);
+        return;
+      }
+      const sg = suggestFor(ex);
+      activeWorkout = null;
+      restTimer.update = null;
+      resetRestTimer();
+      toast('Saved. Next: ' + sg.message);
+      show('today');
+    });
+
+    const cancelButton = h('button', { class: 'btn danger small', type: 'button', onclick: () => {
+      if (workout.sets.length && !confirm('Cancel this workout? Its logged sets will be discarded.')) return;
+      activeWorkout = null;
+      restTimer.update = null;
+      resetRestTimer();
+      show('log', ex.id);
+      toast('Workout cancelled.');
+    } }, 'Cancel workout');
+
+    updateWorkoutControls();
+    root.append(
+      h('div', { class: 'card active-workout' },
+        h('h3', {}, 'Workout in progress'),
+        h('p', {}, h('strong', {}, ex.name), ' - ' + workout.weight + ' ' + state.unit),
+        progress,
+        repsLabel,
+        repsInput,
+        h('div', { class: 'row' }, logSetButton, undoButton),
+        workout.sets.length
+          ? h('p', { class: 'muted' }, 'Completed: ' + workout.sets.map((reps, i) => 'Set ' + (i + 1) + ': ' + reps + ' reps').join(', '))
+          : h('p', { class: 'muted' }, 'Log one set at a time. Your session is saved when you finish.'),
+        h('div', { class: 'row' }, saveButton, cancelButton)),
+      restTimerControl());
+  }
+
   function renderLog(preId) {
     const root = $('#view-log');
     root.replaceChildren();
+    if (activeWorkout) {
+      if (preId && preId !== activeWorkout.exerciseId) toast('Finish or cancel the current workout first.');
+      renderActiveWorkout(root);
+      return;
+    }
     if (!state.exercises.length) {
       root.append(h('div', { class: 'card' }, 'Add an exercise first.',
         h('div', {}, h('button', { class: 'btn small', onclick: () => show('settings') }, 'Go to Settings'))));
@@ -224,6 +439,19 @@
           'aria-label': 'Reps for set ' + (i + 1), placeholder: 'Set ' + (i + 1),
           value: old[i] !== undefined && !prefill ? old[i] : '' }));
       }
+    }
+    function startLiveWorkout() {
+      const ex = exById(sel.value);
+      const w = Number(weight.value), plannedSets = Number(setsN.value), t = new Date(when.value);
+      if (!ex || weight.value === '' || !isFinite(w) || w < 0 || w > 2000 ||
+          !Number.isInteger(plannedSets) || plannedSets < 1 || plannedSets > 20 || !when.value || isNaN(t)) {
+        toast('Check the exercise, date, weight, and number of sets.');
+        return;
+      }
+      activeWorkout = { exerciseId: ex.id, ts: t.toISOString(), weight: w, plannedSets,
+        sets: [], pendingReps: '', resting: false, update: null };
+      restTimer.remaining = restTimer.duration;
+      show('log', ex.id);
     }
     function onExercise() {
       const ex = exById(sel.value), sg = suggestFor(ex);
@@ -256,8 +484,15 @@
       h('div', { class: 'row' },
         h('div', { class: 'grow' }, h('label', { for: 'f-weight' }, 'Weight (' + state.unit + ')'), weight),
         h('div', { class: 'grow' }, h('label', { for: 'f-sets' }, 'Number of sets'), setsN)),
+      h('div', { class: 'live-workout-start' },
+        h('h3', {}, 'Track workout live'),
+        h('p', { class: 'muted' }, 'Log each set as you finish it, with a rest timer between sets.'),
+        h('button', { class: 'btn secondary', type: 'button', onclick: startLiveWorkout }, 'Start workout')),
+      h('div', { class: 'quick-log-info' },
+        h('h3', {}, 'Quick log (after your workout)'),
+        h('p', { class: 'muted' }, 'Enter reps for all sets below, then save them together.')),
       h('label', {}, 'Reps in each set'), repsWrap,
-      h('p', {}, h('button', { class: 'btn', type: 'submit' }, 'Save session')));
+      h('p', {}, h('button', { class: 'btn', type: 'submit' }, 'Save quick log')));
     root.append(hint, form);
   }
 

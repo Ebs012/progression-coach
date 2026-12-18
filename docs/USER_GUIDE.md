@@ -21,21 +21,32 @@ Installing matters on iPhone: otherwise Safari may erase the data if you don't o
 
 ## 3. Log a workout
 
-1. Tap **Log** (or **Log session** on an exercise card).
+1. Tap **Workout** (or **Log session** on an exercise card).
 2. Pick the exercise. Date and time default to now; change them if you're logging an old workout.
-3. Enter the weight and number of sets, then the reps you did in each set.
-4. Tap **Save session**. The app immediately shows what to do next time.
+3. For a **Quick log** after training, enter the weight, number of sets, and reps for each set, then tap
+   **Save quick log**.
 
 The weight and sets are pre-filled with the app's recommendation. Change them to what you actually lifted.
 
-## 4. Machine taken?
+## 4. Track a workout as you train
+
+1. On **Workout**, choose the exercise, weight, and number of sets, then tap **Start workout** before entering reps.
+2. Enter reps after each set and tap **Log set**. The rest timer starts automatically between sets.
+3. Choose a rest duration (30 seconds to 3 minutes). You can pause, resume, reset, or skip a rest.
+4. Tap **Save session** when all planned sets are complete, or **Save logged sets** to finish early. Use
+   **Undo last set** if you entered the wrong reps. **Cancel workout** discards the in-progress sets.
+
+The timer keeps running if you switch app tabs. The workout is saved only when you tap a save button; reloading
+the app discards an in-progress workout.
+
+## 5. Machine taken?
 
 On Today, tap **Busy?** on an exercise. Choose a same-muscle alternative, with different equipment suggested
 first. Tap **Log this** for an exercise already in your list, or **Add and log** to save a new one and open
 its session form. If the app can't guess the muscle group, choose one from the list; you can also change a
 guess that looks wrong.
 
-## 5. Read your Today screen
+## 6. Read your Today screen
 
 | Tag | Meaning |
 |---|---|
@@ -48,18 +59,18 @@ guess that looks wrong.
 
 A green banner appears when something is ready to progress.
 
-## 6. Check progress
+## 7. Check progress
 
 - **History**: every session; filter by exercise; delete a mistake.
 - **Progress**: a chart of your estimated one-rep max. Going up means you're getting stronger,
   even when the weight didn't change.
 
-## 7. Reminders (optional)
+## 8. Reminders (optional)
 
 **Settings > Turn reminders on.** When you open the app and something is ready, you get a notification.
 Reminders only fire when the app is opened; there's no server sending messages.
 
-## 8. Back up your data (important)
+## 9. Back up your data (important)
 
 Your data lives only on this device. Go to **Settings > Export backup** every few weeks. To move to a new
 phone, export on the old one and use **Import backup** on the new one.

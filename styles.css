@@ -60,6 +60,18 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .badge.new { color: var(--muted); }
 .banner { background: var(--good); color: #052e16; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-weight: 600; }
 .suggest { margin: 8px 0; }
+.live-workout-start { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+.live-workout-start h3 { margin: 0 0 4px; }
+.live-workout-start p { margin: 0 0 8px; }
+.quick-log-info { margin-top: 16px; }
+.quick-log-info h3 { margin: 0 0 4px; }
+.quick-log-info p { margin: 0 0 8px; }
+.active-workout .row { margin-top: 8px; }
+.rest-timer { margin-bottom: 10px; }
+.rest-timer h3 { margin: 0; }
+.rest-timer-display { font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rest-timer > .row { margin-top: 8px; }
+.rest-timer > .muted { display: block; margin-top: 6px; }
 
 #toast {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom));
