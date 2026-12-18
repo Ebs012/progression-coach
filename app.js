@@ -1,0 +1,456 @@
+(function () {
+  'use strict';
+
+  const KEY = 'pc.v1';
+  const P = window.Progression;
+  const $ = (s) => document.querySelector(s);
+
+  /* ---------- helpers ---------- */
+  // Build DOM safely: all text goes through text nodes, never innerHTML.
+  function h(tag, props, ...kids) {
+    const el = document.createElement(tag);
+    Object.keys(props || {}).forEach((k) => {
+      const v = props[k];
+      if (v == null || v === false) return;
+      if (k === 'class') el.className = v;
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? '' : v);
+    });
+    kids.flat().forEach((c) => {
+      if (c == null || c === false) return;
+      el.append(c.nodeType ? c : document.createTextNode(String(c)));
+    });
+    return el;
+  }
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID()
+    : Date.now().toString(36) + Math.random().toString(36).slice(2));
+  const num = (v, lo, hi, def) => { const n = Number(v); return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def; };
+  const str = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, '').trim().slice(0, max);
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  function ago(iso) {
+    const days = Math.floor((Date.now() - new Date(iso)) / 86400000);
+    return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago';
+  }
+  const fmtDate = (iso) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  function localInputValue(d) {
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  /* ---------- storage ---------- */
+  const emptyState = () => ({ v: 1, unit: 'kg', notify: false, lastNotified: '', exercises: [], logs: [] });
+
+  // Validates and cleans data from localStorage or an imported file.
+  function sanitize(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('Not a valid backup file.');
+    const s = emptyState();
+    s.unit = d.unit === 'lb' ? 'lb' : 'kg';
+    s.notify = d.notify === true;
+    s.lastNotified = str(d.lastNotified, 10);
+    const ids = new Set();
+    (Array.isArray(d.exercises) ? d.exercises : []).slice(0, 200).forEach((e) => {
+      if (!e || typeof e !== 'object') return;
+      const id = str(e.id, 64), name = str(e.name, 60);
+      if (!id || !name || ids.has(id)) return;
+      const repMin = Math.round(num(e.repMin, 1, 100, 8));
+      ids.add(id);
+      s.exercises.push({
+        id, name, routine: str(e.routine, 40) || 'General', repMin,
+        repMax: Math.round(num(e.repMax, repMin, 100, Math.max(repMin, 12))),
+        targetSets: Math.round(num(e.targetSets, 1, 20, 3)),
+        increment: num(e.increment, 0.25, 100, 2.5)
+      });
+    });
+    (Array.isArray(d.logs) ? d.logs : []).slice(0, 20000).forEach((l) => {
+      if (!l || typeof l !== 'object' || !ids.has(l.exerciseId)) return;
+      const t = new Date(l.ts);
+      if (isNaN(t)) return;
+      const sets = (Array.isArray(l.sets) ? l.sets : []).slice(0, 20)
+        .map((r) => Math.round(num(r, 0, 200, NaN))).filter((r) => !isNaN(r));
+      if (!sets.length) return;
+      s.logs.push({ id: str(l.id, 64) || uid(), exerciseId: l.exerciseId, ts: t.toISOString(),
+        weight: num(l.weight, 0, 2000, 0), sets });
+    });
+    s.logs.sort((a, b) => a.ts.localeCompare(b.ts));
+    return s;
+  }
+
+  function load() {
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) { /* storage blocked */ }
+    if (!raw) return emptyState();
+    try { return sanitize(JSON.parse(raw)); } catch (e) {
+      try { localStorage.setItem(KEY + '.corrupt', raw); } catch (e2) { /* ignore */ }
+      return emptyState();
+    }
+  }
+
+  let state = load();
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) {
+      toast('Could not save. Storage is full or blocked (private mode?).');
+      return false;
+    }
+  }
+
+  const logsFor = (id) => state.logs.filter((l) => l.exerciseId === id);
+  const exById = (id) => state.exercises.find((e) => e.id === id);
+  const suggestFor = (ex) => P.suggest(ex, logsFor(ex.id));
+
+  /* ---------- navigation ---------- */
+  const VIEWS = { today: renderToday, log: renderLog, history: renderHistory, progress: renderProgress, settings: renderSettings };
+  function show(view, arg) {
+    Object.keys(VIEWS).forEach((v) => { $('#view-' + v).hidden = v !== view; });
+    document.querySelectorAll('.tabs button').forEach((b) => {
+      if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    VIEWS[view](arg);
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- Today ---------- */
+  const BADGE = { new: 'New', increase_weight: 'Add weight', add_set: 'Add a set', add_reps: 'Add reps', repeat: 'Repeat', deload: 'Deload' };
+
+  function readyList() {
+    return state.exercises.filter((e) => {
+      const s = suggestFor(e).status;
+      return s === 'increase_weight' || s === 'add_set';
+    });
+  }
+
+  function renderToday() {
+    const root = $('#view-today');
+    root.replaceChildren();
+    if (!state.exercises.length) {
+      root.append(h('div', { class: 'card' },
+        h('h3', {}, 'Welcome'),
+        h('p', { class: 'muted' }, 'Add the exercises you train, log each session, and this app tells you when to add weight, reps or sets.'),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn', onclick: addStarter }, 'Add starter exercises'),
+          h('button', { class: 'btn secondary', onclick: () => show('settings') }, 'Add my own'))));
+      return;
+    }
+    const ready = readyList();
+    if (ready.length) {
+      root.append(h('div', { class: 'banner' }, ready.length + (ready.length === 1 ? ' exercise is' : ' exercises are') + ' ready to progress!'));
+    }
+    const groups = {};
+    state.exercises.forEach((e) => { (groups[e.routine] = groups[e.routine] || []).push(e); });
+    Object.keys(groups).sort().forEach((routine) => {
+      root.append(h('h2', {}, routine));
+      groups[routine].forEach((ex) => {
+        const sg = suggestFor(ex);
+        const logs = logsFor(ex.id), last = logs[logs.length - 1];
+        root.append(h('div', { class: 'card' },
+          h('div', { class: 'row between' },
+            h('h3', {}, ex.name),
+            h('span', {},
+              h('span', { class: 'badge ' + sg.status }, BADGE[sg.status]),
+              sg.plateau ? ' ' : null,
+              sg.plateau ? h('span', { class: 'badge plateau' }, 'Plateau') : null)),
+          last ? h('div', { class: 'muted' }, 'Last: ' + last.weight + ' ' + state.unit + ' x ' + last.sets.join('/') + ' (' + ago(last.ts) + ')') : null,
+          h('div', { class: 'suggest' }, sg.message,
+            sg.plateau ? ' Stuck for 3 sessions: try a small deload or change the rep range.' : ''),
+          h('button', { class: 'btn small', onclick: () => show('log', ex.id) }, 'Log session')));
+      });
+    });
+  }
+
+  function addStarter() {
+    const mk = (name, routine, repMin, repMax, targetSets, increment) =>
+      ({ id: uid(), name, routine, repMin, repMax, targetSets, increment });
+    state.exercises.push(
+      mk('Bench Press', 'Push', 6, 10, 3, 2.5), mk('Overhead Press', 'Push', 6, 10, 3, 2.5),
+      mk('Barbell Row', 'Pull', 8, 12, 3, 2.5), mk('Lat Pulldown', 'Pull', 8, 12, 3, 2.5),
+      mk('Squat', 'Legs', 5, 8, 3, 5), mk('Romanian Deadlift', 'Legs', 8, 12, 3, 5));
+    save(); renderToday(); toast('Starter exercises added. Edit them in Settings.');
+  }
+
+  /* ---------- Log ---------- */
+  function renderLog(preId) {
+    const root = $('#view-log');
+    root.replaceChildren();
+    if (!state.exercises.length) {
+      root.append(h('div', { class: 'card' }, 'Add an exercise first.',
+        h('div', {}, h('button', { class: 'btn small', onclick: () => show('settings') }, 'Go to Settings'))));
+      return;
+    }
+    const sel = h('select', { id: 'f-ex' }, state.exercises.map((e) =>
+      h('option', { value: e.id, selected: e.id === preId }, e.routine + ' - ' + e.name)));
+    const when = h('input', { id: 'f-when', type: 'datetime-local', required: true, value: localInputValue(new Date()) });
+    const weight = h('input', { id: 'f-weight', type: 'number', inputmode: 'decimal', step: '0.25', min: '0', max: '2000', required: true });
+    const setsN = h('input', { id: 'f-sets', type: 'number', inputmode: 'numeric', min: '1', max: '20', required: true });
+    const repsWrap = h('div', { class: 'reps' });
+    const hint = h('div', { class: 'card muted' });
+
+    function drawReps(prefill) {
+      const n = Math.round(num(setsN.value, 1, 20, 3));
+      const old = Array.from(repsWrap.querySelectorAll('input')).map((i) => i.value);
+      repsWrap.replaceChildren();
+      for (let i = 0; i < n; i++) {
+        repsWrap.append(h('input', { type: 'number', inputmode: 'numeric', min: '0', max: '200', required: true,
+          'aria-label': 'Reps for set ' + (i + 1), placeholder: 'Set ' + (i + 1),
+          value: old[i] !== undefined && !prefill ? old[i] : '' }));
+      }
+    }
+    function onExercise() {
+      const ex = exById(sel.value), sg = suggestFor(ex);
+      hint.textContent = sg.message;
+      const logs = logsFor(ex.id), last = logs[logs.length - 1];
+      weight.value = sg.next ? sg.next.weight : (last ? last.weight : '');
+      setsN.value = sg.next ? sg.next.sets : ex.targetSets;
+      drawReps(true);
+    }
+    sel.addEventListener('change', onExercise);
+    setsN.addEventListener('input', () => drawReps(false));
+    onExercise();
+
+    const form = h('form', { class: 'card', onsubmit: (ev) => {
+      ev.preventDefault();
+      const ex = exById(sel.value);
+      const reps = Array.from(repsWrap.querySelectorAll('input')).map((i) => Math.round(num(i.value, 0, 200, NaN)));
+      const w = Number(weight.value), t = new Date(when.value);
+      if (!ex || reps.some(isNaN) || !isFinite(w) || w < 0 || isNaN(t)) { toast('Please check the values.'); return; }
+      state.logs.push({ id: uid(), exerciseId: ex.id, ts: t.toISOString(), weight: w, sets: reps });
+      state.logs.sort((a, b) => a.ts.localeCompare(b.ts));
+      if (save()) {
+        const sg = suggestFor(ex);
+        toast('Saved. Next: ' + sg.message);
+        show('today');
+      }
+    } },
+      h('label', { for: 'f-ex' }, 'Exercise'), sel,
+      h('label', { for: 'f-when' }, 'Date and time'), when,
+      h('div', { class: 'row' },
+        h('div', { class: 'grow' }, h('label', { for: 'f-weight' }, 'Weight (' + state.unit + ')'), weight),
+        h('div', { class: 'grow' }, h('label', { for: 'f-sets' }, 'Number of sets'), setsN)),
+      h('label', {}, 'Reps in each set'), repsWrap,
+      h('p', {}, h('button', { class: 'btn', type: 'submit' }, 'Save session')));
+    root.append(hint, form);
+  }
+
+  /* ---------- History ---------- */
+  function renderHistory() {
+    const root = $('#view-history');
+    root.replaceChildren();
+    if (!state.logs.length) { root.append(h('div', { class: 'card muted' }, 'No sessions logged yet.')); return; }
+    const filter = h('select', { 'aria-label': 'Filter by exercise', onchange: draw },
+      h('option', { value: '' }, 'All exercises'),
+      state.exercises.map((e) => h('option', { value: e.id }, e.name)));
+    const list = h('div');
+    root.append(h('p', {}, filter), list);
+    function draw() {
+      list.replaceChildren();
+      state.logs.filter((l) => !filter.value || l.exerciseId === filter.value).slice().reverse().slice(0, 300).forEach((l) => {
+        const ex = exById(l.exerciseId);
+        list.append(h('div', { class: 'card row between' },
+          h('div', {}, h('strong', {}, ex ? ex.name : 'Deleted exercise'),
+            h('div', {}, l.weight + ' ' + state.unit + ' x ' + l.sets.join(' / ') + ' (' + l.sets.length + ' sets)'),
+            h('div', { class: 'muted' }, fmtDate(l.ts))),
+          h('button', { class: 'btn danger small', 'aria-label': 'Delete this session', onclick: () => {
+            if (!confirm('Delete this session?')) return;
+            state.logs = state.logs.filter((x) => x.id !== l.id);
+            save(); draw();
+          } }, 'Delete')));
+      });
+    }
+    draw();
+  }
+
+  /* ---------- Progress chart ---------- */
+  function svgEl(tag, attrs, text) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs || {}).forEach((k) => el.setAttribute(k, attrs[k]));
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  function renderProgress() {
+    const root = $('#view-progress');
+    root.replaceChildren();
+    if (!state.exercises.length) { root.append(h('div', { class: 'card muted' }, 'Add exercises and log sessions to see progress.')); return; }
+    const sel = h('select', { 'aria-label': 'Exercise', onchange: draw },
+      state.exercises.map((e) => h('option', { value: e.id }, e.name)));
+    const out = h('div');
+    root.append(h('p', {}, sel), out);
+
+    function draw() {
+      out.replaceChildren();
+      const logs = logsFor(sel.value);
+      if (logs.length < 2) { out.append(h('div', { class: 'card muted' }, 'Log at least 2 sessions to see a chart.')); return; }
+      const pts = logs.map((l) => P.estimate1RM(l));
+      const lo = Math.min.apply(null, pts), hi = Math.max.apply(null, pts);
+      const W = 320, H = 180, L = 36, R = 10, T = 12, B = 24;
+      const x = (i) => L + (i * (W - L - R)) / (pts.length - 1);
+      const y = (v) => (hi === lo ? (H - B + T) / 2 : H - B - ((v - lo) / (hi - lo)) * (H - B - T));
+      const svg = svgEl('svg', { class: 'chart', viewBox: '0 0 ' + W + ' ' + H, role: 'img',
+        'aria-label': 'Estimated one-rep max over time' });
+      svg.append(svgEl('line', { class: 'axis', x1: L, y1: H - B, x2: W - R, y2: H - B }),
+        svgEl('line', { class: 'axis', x1: L, y1: T, x2: L, y2: H - B }),
+        svgEl('text', { x: 2, y: T + 4 }, String(Math.round(hi))),
+        svgEl('text', { x: 2, y: H - B }, String(Math.round(lo))),
+        svgEl('text', { x: L, y: H - 6 }, new Date(logs[0].ts).toLocaleDateString()),
+        svgEl('text', { x: W - R, y: H - 6, 'text-anchor': 'end' }, new Date(logs[logs.length - 1].ts).toLocaleDateString()),
+        svgEl('polyline', { class: 'line', points: pts.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ') }));
+      pts.forEach((v, i) => svg.append(svgEl('circle', { class: 'dot', cx: x(i).toFixed(1), cy: y(v).toFixed(1), r: 3.5 })));
+      const best = logs.reduce((m, l) => Math.max(m, l.weight), 0);
+      out.append(h('div', { class: 'card' }, h('strong', {}, 'Estimated 1-rep max (' + state.unit + ')'), svg),
+        h('div', { class: 'card' }, logs.length + ' sessions. Heaviest weight: ' + best + ' ' + state.unit +
+          '. Estimated 1RM: ' + pts[0] + ' to ' + pts[pts.length - 1] + ' (' +
+          (pts[pts.length - 1] >= pts[0] ? '+' : '') + Math.round((pts[pts.length - 1] - pts[0]) * 10) / 10 + ').'));
+    }
+    draw();
+  }
+
+  /* ---------- Settings ---------- */
+  function renderSettings() {
+    const root = $('#view-settings');
+    root.replaceChildren();
+    let editId = null;
+
+    const f = {
+      name: h('input', { maxlength: '60', required: true, placeholder: 'e.g. Bench Press' }),
+      routine: h('input', { maxlength: '40', placeholder: 'e.g. Push day', list: 'routines' }),
+      repMin: h('input', { type: 'number', min: '1', max: '100', value: '8', required: true }),
+      repMax: h('input', { type: 'number', min: '1', max: '100', value: '12', required: true }),
+      sets: h('input', { type: 'number', min: '1', max: '20', value: '3', required: true }),
+      inc: h('input', { type: 'number', step: '0.25', min: '0.25', max: '100', value: state.unit === 'kg' ? '2.5' : '5', required: true })
+    };
+    const routines = h('datalist', { id: 'routines' },
+      [...new Set(state.exercises.map((e) => e.routine))].map((r) => h('option', { value: r })));
+    const saveBtn = h('button', { class: 'btn', type: 'submit' }, 'Add exercise');
+    const cancelBtn = h('button', { class: 'btn secondary', type: 'button', hidden: true, onclick: () => renderSettings() }, 'Cancel edit');
+
+    const form = h('form', { class: 'card', onsubmit: (ev) => {
+      ev.preventDefault();
+      const repMin = Math.round(num(f.repMin.value, 1, 100, 8));
+      const repMax = Math.round(num(f.repMax.value, 1, 100, 12));
+      if (repMax < repMin) { toast('Max reps must be at least min reps.'); return; }
+      const data = { name: str(f.name.value, 60), routine: str(f.routine.value, 40) || 'General', repMin, repMax,
+        targetSets: Math.round(num(f.sets.value, 1, 20, 3)), increment: num(f.inc.value, 0.25, 100, 2.5) };
+      if (!data.name) { toast('Enter a name.'); return; }
+      if (editId) Object.assign(exById(editId), data);
+      else state.exercises.push(Object.assign({ id: uid() }, data));
+      if (save()) { toast(editId ? 'Exercise updated.' : 'Exercise added.'); renderSettings(); }
+    } },
+      h('h3', {}, 'Exercises'),
+      h('label', {}, 'Name'), f.name,
+      h('label', {}, 'Routine / day'), f.routine, routines,
+      h('div', { class: 'row' },
+        h('div', { class: 'grow' }, h('label', {}, 'Min reps'), f.repMin),
+        h('div', { class: 'grow' }, h('label', {}, 'Max reps'), f.repMax)),
+      h('div', { class: 'row' },
+        h('div', { class: 'grow' }, h('label', {}, 'Target sets'), f.sets),
+        h('div', { class: 'grow' }, h('label', {}, 'Weight jump (' + state.unit + ')'), f.inc)),
+      h('p', { class: 'row' }, saveBtn, cancelBtn));
+    root.append(form);
+
+    state.exercises.forEach((e) => {
+      root.append(h('div', { class: 'card row between' },
+        h('div', {}, h('strong', {}, e.name),
+          h('div', { class: 'muted' }, e.routine + ' | ' + e.repMin + '-' + e.repMax + ' reps | ' + e.targetSets + ' sets | +' + e.increment + ' ' + state.unit)),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn secondary small', onclick: () => {
+            editId = e.id; f.name.value = e.name; f.routine.value = e.routine; f.repMin.value = e.repMin;
+            f.repMax.value = e.repMax; f.sets.value = e.targetSets; f.inc.value = e.increment;
+            saveBtn.textContent = 'Save changes'; cancelBtn.hidden = false; window.scrollTo(0, 0);
+          } }, 'Edit'),
+          h('button', { class: 'btn danger small', onclick: () => {
+            if (!confirm('Delete "' + e.name + '" and all its logged sessions?')) return;
+            state.exercises = state.exercises.filter((x) => x.id !== e.id);
+            state.logs = state.logs.filter((l) => l.exerciseId !== e.id);
+            save(); renderSettings();
+          } }, 'Delete'))));
+    });
+
+    // Preferences
+    const unit = h('select', { 'aria-label': 'Weight unit', onchange: () => { state.unit = unit.value; save(); renderSettings(); } },
+      h('option', { value: 'kg', selected: state.unit === 'kg' }, 'Kilograms (kg)'),
+      h('option', { value: 'lb', selected: state.unit === 'lb' }, 'Pounds (lb)'));
+    const notifBtn = h('button', { class: 'btn secondary', onclick: toggleNotify },
+      state.notify ? 'Turn reminders off' : 'Turn reminders on');
+    root.append(h('div', { class: 'card' }, h('h3', {}, 'Preferences'),
+      h('label', {}, 'Weight unit (changing it does not convert old logs)'), unit,
+      h('p', {}, notifBtn),
+      h('p', { class: 'muted' }, 'Reminders show a notification when you open the app and an exercise is ready to progress. They never leave your device.')));
+
+    // Backup
+    const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: importFile });
+    root.append(h('div', { class: 'card' }, h('h3', {}, 'Backup'),
+      h('p', { class: 'muted' }, 'Your data is stored only on this device. Export a backup regularly, and before clearing browser data or changing phones.'),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', onclick: exportData }, 'Export backup'),
+        h('button', { class: 'btn secondary', onclick: () => file.click() }, 'Import backup'), file),
+      h('p', {}, h('button', { class: 'btn danger', onclick: wipe }, 'Delete all my data'))));
+  }
+
+  async function toggleNotify() {
+    if (state.notify) { state.notify = false; save(); renderSettings(); return; }
+    if (!('Notification' in window)) { toast('This browser does not support notifications. In-app banners still work.'); return; }
+    const perm = await Notification.requestPermission();
+    state.notify = perm === 'granted';
+    save(); renderSettings();
+    toast(state.notify ? 'Reminders on.' : 'Permission denied. In-app banners still work.');
+  }
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = h('a', { href: URL.createObjectURL(blob), download: 'progression-coach-backup-' + new Date().toISOString().slice(0, 10) + '.json' });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  function importFile(ev) {
+    const file = ev.target.files[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { toast('File is too large.'); return; }
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const next = sanitize(JSON.parse(r.result));
+        if (!confirm('Replace ALL current data with this backup (' + next.exercises.length + ' exercises, ' + next.logs.length + ' sessions)?')) return;
+        state = next; save(); show('today'); toast('Backup restored.');
+      } catch (e) { toast('Could not read that file.'); }
+    };
+    r.readAsText(file);
+  }
+
+  function wipe() {
+    if (!confirm('Delete ALL exercises and sessions from this device? This cannot be undone.')) return;
+    state = emptyState();
+    try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+    show('today'); toast('All data deleted.');
+  }
+
+  /* ---------- reminders ---------- */
+  function maybeNotify() {
+    if (!state.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const today = new Date().toISOString().slice(0, 10);
+    const ready = readyList();
+    if (!ready.length || state.lastNotified === today) return;
+    state.lastNotified = today; save();
+    const title = 'Time to progress!';
+    const body = ready.slice(0, 3).map((e) => e.name).join(', ') + (ready.length > 3 ? ' and more' : '') + ' ready to level up.';
+    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+      navigator.serviceWorker.ready.then((reg) => reg.showNotification(title, { body, icon: 'icon.svg' }))
+        .catch(() => { try { new Notification(title, { body }); } catch (e) { /* ignore */ } });
+    } else { try { new Notification(title, { body }); } catch (e) { /* ignore */ } }
+  }
+
+  /* ---------- start ---------- */
+  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
+  show('today');
+  maybeNotify();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();

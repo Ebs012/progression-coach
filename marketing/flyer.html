@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!--
+  PRINTABLE FLYER TEMPLATE (2 copies per A4 sheet, cut down the middle)
+
+  HOW TO USE
+  1. Make your QR code into THIS folder (marketing/):
+       cd marketing
+       ~/.qrenv/bin/python ../tools/make_qr.py https://YOUR-SITE.netlify.app
+     That creates qr-code.svg next to this file and the flyer picks it up automatically.
+  2. Search this file for "EDIT:" and change the 3 things marked (link text, optional gym line, contact line).
+  3. Open this file in Chrome or Edge > Ctrl+P > Paper A4, Layout Landscape, Margins None,
+     tick "Background graphics" > Print or Save as PDF.
+  4. Scan the printed QR code with a phone BEFORE printing a stack.
+
+  Until qr-code.svg exists, a dashed "QR CODE HERE" box shows instead. It will not print as a real code.
+  This file is not part of the app and is never deployed with it unless you upload the marketing folder.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Progression Coach flyer</title>
+  <style>
+    @page { size: A4 landscape; margin: 0; }
+    * { box-sizing: border-box; }
+    html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin: 0; background: #cbd5e1; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; }
+    .sheet { width: 297mm; height: 210mm; margin: 10px auto; background: #fff; display: grid; grid-template-columns: 1fr 1fr; position: relative; }
+    /* dashed cut line between the two flyers */
+    .sheet::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px dashed #94a3b8; }
+    .flyer { width: 148.5mm; height: 210mm; padding: 12mm 11mm; display: flex; flex-direction: column; }
+    .band { background: #0f172a; color: #fff; border-radius: 4mm; padding: 6mm 6mm 5mm; }
+    .band small { display: block; color: #4ade80; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 3.2mm; }
+    .band h1 { margin: 2mm 0 0; font-size: 9.5mm; line-height: 1.1; }
+    .lead { font-size: 4.2mm; margin: 6mm 0 3mm; }
+    ul { margin: 0; padding: 0; list-style: none; font-size: 4mm; }
+    li { padding: 1.6mm 0 1.6mm 8mm; position: relative; }
+    li::before { content: ""; position: absolute; left: 0; top: 2.9mm; width: 4mm; height: 4mm; border-radius: 50%; background: #16a34a; }
+    .tags { margin-top: 3mm; }
+    .tag { display: inline-block; border: 0.4mm solid currentColor; border-radius: 99px; padding: 0.4mm 3mm; font-size: 3.2mm; font-weight: 700; margin: 0 1.5mm 1.5mm 0; }
+    .g { color: #16a34a; } .b { color: #2563eb; } .o { color: #d97706; }
+    .scan { margin-top: auto; text-align: center; }
+    .scan p { margin: 0 0 2mm; font-size: 5mm; font-weight: 800; }
+    .qr { width: 52mm; height: 52mm; margin: 0 auto; border: 0.5mm solid #0f172a; border-radius: 2mm; background: #fff; overflow: hidden; }
+    .qr object { width: 100%; height: 100%; display: block; }
+    .qr .ph { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center;
+      border: 0.5mm dashed #64748b; color: #64748b; font-weight: 700; font-size: 4mm; padding: 4mm; }
+    .link { margin: 3mm 0 0; font-size: 5mm; font-weight: 800; letter-spacing: .01em; }
+    .fine { margin: 2mm 0 0; font-size: 3.2mm; color: #475569; }
+    @media screen { .sheet { box-shadow: 0 2px 12px rgba(0,0,0,.25); } }
+    @media print { body { background: none; } .sheet { margin: 0; box-shadow: none; } }
+    @media screen and (max-width: 1200px) { .sheet { zoom: .55; } }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <!-- The flyer is written out twice so you can cut the sheet in half. If you change the text,
+         change it in BOTH halves (or print one half only by deleting the second <section>). -->
+
+    <section class="flyer">
+      <div class="band">
+        <small>Free lifting app</small>
+        <h1>Know exactly when to lift heavier.</h1>
+      </div>
+      <p class="lead">Log your sets. The app tells you when to add <strong>weight</strong>, <strong>reps</strong> or a <strong>set</strong>, so you keep progressing.</p>
+      <ul>
+        <li>Works on any phone, no app store</li>
+        <li>No sign-up, no ads. Your data stays on your phone</li>
+        <li>Plain advice after every session</li>
+      </ul>
+      <div class="tags"><span class="tag g">Add weight</span><span class="tag b">Add reps</span><span class="tag g">Add a set</span><span class="tag o">Plateau</span></div>
+      <div class="scan">
+        <p>Scan to try it free</p>
+        <div class="qr">
+          <object data="qr-code.svg" type="image/svg+xml" aria-label="QR code to open the app">
+            <div class="ph">QR CODE HERE<br>(run tools/make_qr.py)</div>
+          </object>
+        </div>
+        <!-- EDIT: put your real link in the next line -->
+        <p class="link">YOUR-SITE.netlify.app</p>
+        <!-- EDIT: optional line, e.g. "Made by a lifter at Riverside Gym", or delete this line -->
+        <p class="fine">Made by a lifter, looking for feedback from 10-20 testers.</p>
+        <!-- EDIT: how testers can reach you (a throwaway email is fine), or delete this line -->
+        <p class="fine">Questions? YOUR-CONTACT-HERE</p>
+      </div>
+    </section>
+
+    <section class="flyer">
+      <div class="band">
+        <small>Free lifting app</small>
+        <h1>Know exactly when to lift heavier.</h1>
+      </div>
+      <p class="lead">Log your sets. The app tells you when to add <strong>weight</strong>, <strong>reps</strong> or a <strong>set</strong>, so you keep progressing.</p>
+      <ul>
+        <li>Works on any phone, no app store</li>
+        <li>No sign-up, no ads. Your data stays on your phone</li>
+        <li>Plain advice after every session</li>
+      </ul>
+      <div class="tags"><span class="tag g">Add weight</span><span class="tag b">Add reps</span><span class="tag g">Add a set</span><span class="tag o">Plateau</span></div>
+      <div class="scan">
+        <p>Scan to try it free</p>
+        <div class="qr">
+          <object data="qr-code.svg" type="image/svg+xml" aria-label="QR code to open the app">
+            <div class="ph">QR CODE HERE<br>(run tools/make_qr.py)</div>
+          </object>
+        </div>
+        <p class="link">YOUR-SITE.netlify.app</p>
+        <p class="fine">Made by a lifter, looking for feedback from 10-20 testers.</p>
+        <p class="fine">Questions? YOUR-CONTACT-HERE</p>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

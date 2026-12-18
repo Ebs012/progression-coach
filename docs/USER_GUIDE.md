@@ -1,0 +1,77 @@
+# Progression Coach - User Guide
+
+Progression Coach tells you **when to lift heavier, do more reps, or add a set**, so you keep getting
+stronger instead of repeating the same workout. Your data stays on your phone. There is no account.
+
+## 1. Install it (30 seconds)
+
+- **iPhone (Safari):** open the link > Share button > **Add to Home Screen**.
+- **Android (Chrome):** open the link > menu (three dots) > **Install app** / **Add to Home screen**.
+
+Installing matters on iPhone: otherwise Safari may erase the data if you don't open the app for a week.
+
+## 2. Set up your exercises (once)
+
+1. Tap **Today**. Choose **Add starter exercises**, or go to **Settings** and add your own.
+2. For each exercise set:
+   - **Routine / day** (e.g. Push, Pull, Legs)
+   - **Min / Max reps** (e.g. 8 to 12)
+   - **Target sets** (e.g. 3)
+   - **Weight jump**: the smallest increase you can make (2.5 kg / 5 lb is typical)
+
+## 3. Log a workout
+
+1. Tap **Log** (or **Log session** on an exercise card).
+2. Pick the exercise. Date and time default to now; change them if you're logging an old workout.
+3. Enter the weight and number of sets, then the reps you did in each set.
+4. Tap **Save session**. The app immediately shows what to do next time.
+
+The weight and sets are pre-filled with the app's recommendation. Change them to what you actually lifted.
+
+## 4. Read your Today screen
+
+| Tag | Meaning |
+|---|---|
+| **Add weight** | You hit the top of your rep range on every set. Go heavier next time. |
+| **Add a set** | You did fewer sets than your target. Add one. |
+| **Add reps** | Same weight, try for one more rep on every set. |
+| **Repeat** | A set fell below your rep range. Repeat the weight until you reach it. |
+| **Deload** | Two tough sessions in a row. Drop about 10% and rebuild. |
+| **Plateau** | No improvement for 3 sessions. Try a small deload or change your rep range. |
+
+A green banner appears when something is ready to progress.
+
+## 5. Check progress
+
+- **History**: every session; filter by exercise; delete a mistake.
+- **Progress**: a chart of your estimated one-rep max. Going up means you're getting stronger,
+  even when the weight didn't change.
+
+## 6. Reminders (optional)
+
+**Settings > Turn reminders on.** When you open the app and something is ready, you get a notification.
+Reminders only fire when the app is opened; there's no server sending messages.
+
+## 7. Back up your data (important)
+
+Your data lives only on this device. Go to **Settings > Export backup** every few weeks. To move to a new
+phone, export on the old one and use **Import backup** on the new one.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| My data disappeared | Likely browser data was cleared. Restore with **Import backup**. |
+| App doesn't show new features | Close it fully and reopen it twice (the update installs in the background). |
+| Can't save ("storage blocked") | Don't use private/incognito mode. |
+| Wrong weight unit | Settings > Weight unit (existing logs are not converted). |
+
+## Privacy
+
+No accounts, no tracking, no ads. Nothing you enter is sent anywhere.
+To erase everything: **Settings > Delete all my data**.
+
+## Give feedback
+
+Tell the person who sent you this link: what confused you, what you wished it did, and whether you used
+it for more than a week.

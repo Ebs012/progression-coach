@@ -1,0 +1,3 @@
+/* Add-on styles for "Machine busy? Swap it". Append to styles.css (see INSTALL.md). */
+.swap { border-color: var(--accent); }
+.swap-row { padding: 8px 0; border-top: 1px solid var(--line); }

@@ -1,0 +1,13 @@
+{
+  "name": "Progression Coach",
+  "short_name": "Progress",
+  "description": "Log your lifts and get told exactly when to add weight, reps or sets.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

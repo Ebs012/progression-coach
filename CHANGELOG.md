@@ -1,0 +1,25 @@
+# Changelog
+
+Format based on [Keep a Changelog](https://keepachangelog.com). Versions follow [SemVer](https://semver.org).
+When you ship a change, also bump `CACHE` in `sw.js` so installed apps update.
+
+## [Unreleased]
+- Docs: added Option D (GitHub + Netlify auto-deploy), link-choice advice, and QR code guide.
+- Added `marketing/flyer.html`, a printable 2-per-A4 flyer template with QR placeholder.
+- Added `tools/make_qr.py` for QR codes (not part of the app itself).
+- Planned: "Machine busy? Swap it" alternative-exercise suggestions.
+- Planned: PNG icons for the best Android install prompt.
+- Planned: optional free cloud sync.
+
+## [1.0.0] - 2026-12-10
+### Added
+- Log sessions: exercise, weight, date/time, number of sets, reps per set.
+- Progression engine (double progression): add weight, add reps, add a set, repeat, deload, plateau flag.
+- Today screen grouped by routine, with a "ready to progress" banner.
+- History with filter and delete; progress chart of estimated 1-rep max.
+- Exercise manager (add, edit, delete) with starter exercises.
+- Export / import JSON backup, delete-all-data.
+- Optional reminder notification when the app opens and something is ready.
+- Installable PWA with offline support; automatic dark mode; kg/lb.
+- Security: strict CSP, no `innerHTML`, validated/size-limited imports, no third-party code.
+- Unit tests for the progression rules.
