@@ -4,6 +4,7 @@ A free, private, installable web app (PWA) that tells you **when to add weight, 
 Log each session (exercise, weight, date/time, sets, reps) and the app applies *double progression*
 to tell you exactly what to do next time.
 
+- **Machine busy?** Get same-muscle exercise alternatives, prioritizing different equipment.
 - **Zero cost:** static files only. Host free on GitHub Pages, Netlify or Cloudflare Pages.
 - **Private:** no accounts, no server, no analytics, no third-party scripts. Data stays on the user's device.
 - **Safe by design:** strict Content Security Policy, no `innerHTML`, validated imports, no dependencies.
@@ -22,10 +23,10 @@ to tell you exactly what to do next time.
 | `tests/progression.test.js` | Unit tests for the rules |
 | `docs/IMPLEMENTATION_GUIDE.md` | Step-by-step: run, test, host free, recruit testers |
 | `docs/USER_GUIDE.md` | Hand this to your testers |
-| `marketing/flyer.html` | Printable flyer template with QR placeholder (see the guide) |
+| `marketing/flyer.html` | Printable single-copy A5 flyer template (see the guide) |
 | `tools/make_qr.py` | Makes a printable QR code for your link (see the guide) |
 | `CHANGELOG.md` | Version history |
-| `addons/machine-busy-swap/` | Ready-to-install "Machine busy? Swap it" feature (NOT active; see its `INSTALL.md`) |
+| `addons/machine-busy-swap/` | Active "Machine busy? Swap it" feature and tests |
 
 ## Quick start
 
@@ -33,6 +34,7 @@ to tell you exactly what to do next time.
 cd progression-coach
 python3 -m http.server 8080      # then open http://localhost:8080
 node tests/progression.test.js   # optional: run the rule tests (no install needed)
+node addons/machine-busy-swap/swaps.test.js
 ```
 
 See `docs/IMPLEMENTATION_GUIDE.md` for hosting and tester rollout.
@@ -65,5 +67,4 @@ enough for tens of thousands of sessions.
 
 ## Roadmap
 
-- v1.1 "Machine busy? Swap it": suggest an alternative exercise for the same muscle.
-- v1.2 Optional free cloud sync (Supabase) and PNG icons.
+- Optional free cloud sync (Supabase) and PNG icons.

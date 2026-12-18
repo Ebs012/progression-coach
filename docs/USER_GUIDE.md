@@ -28,7 +28,14 @@ Installing matters on iPhone: otherwise Safari may erase the data if you don't o
 
 The weight and sets are pre-filled with the app's recommendation. Change them to what you actually lifted.
 
-## 4. Read your Today screen
+## 4. Machine taken?
+
+On Today, tap **Busy?** on an exercise. Choose a same-muscle alternative, with different equipment suggested
+first. Tap **Log this** for an exercise already in your list, or **Add and log** to save a new one and open
+its session form. If the app can't guess the muscle group, choose one from the list; you can also change a
+guess that looks wrong.
+
+## 5. Read your Today screen
 
 | Tag | Meaning |
 |---|---|
@@ -41,18 +48,18 @@ The weight and sets are pre-filled with the app's recommendation. Change them to
 
 A green banner appears when something is ready to progress.
 
-## 5. Check progress
+## 6. Check progress
 
 - **History**: every session; filter by exercise; delete a mistake.
 - **Progress**: a chart of your estimated one-rep max. Going up means you're getting stronger,
   even when the weight didn't change.
 
-## 6. Reminders (optional)
+## 7. Reminders (optional)
 
 **Settings > Turn reminders on.** When you open the app and something is ready, you get a notification.
 Reminders only fire when the app is opened; there's no server sending messages.
 
-## 7. Back up your data (important)
+## 8. Back up your data (important)
 
 Your data lives only on this device. Go to **Settings > Export backup** every few weeks. To move to a new
 phone, export on the old one and use **Import backup** on the new one.

@@ -159,8 +159,32 @@
           last ? h('div', { class: 'muted' }, 'Last: ' + last.weight + ' ' + state.unit + ' x ' + last.sets.join('/') + ' (' + ago(last.ts) + ')') : null,
           h('div', { class: 'suggest' }, sg.message,
             sg.plateau ? ' Stuck for 3 sessions: try a small deload or change the rep range.' : ''),
-          h('button', { class: 'btn small', onclick: () => show('log', ex.id) }, 'Log session')));
+          h('div', { class: 'row' },
+            h('button', { class: 'btn small', onclick: () => show('log', ex.id) }, 'Log session'),
+            h('button', { class: 'btn secondary small',
+              onclick: (ev) => openSwap(ex, ev.currentTarget.closest('.card')) }, 'Busy?'))));
       });
+    });
+  }
+
+  function openSwap(ex, card) {
+    const existing = card.querySelector('.swap-slot');
+    if (existing) { existing.remove(); return; }
+    const slot = h('div', { class: 'swap-slot' });
+    card.append(slot);
+    window.SwapFeature.render(slot, {
+      exercise: ex, exercises: state.exercises, h: h,
+      close: () => slot.remove(),
+      onLog: (id) => show('log', id),
+      onAdd: (fields) => {
+        const exercise = Object.assign({ id: uid() }, fields);
+        state.exercises.push(exercise);
+        if (!save()) {
+          state.exercises.pop();
+          return null;
+        }
+        return exercise.id;
+      }
     });
   }
 

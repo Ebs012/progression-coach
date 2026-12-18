@@ -5,11 +5,15 @@ When you ship a change, also bump `CACHE` in `sw.js` so installed apps update.
 
 ## [Unreleased]
 - Docs: added Option D (GitHub + Netlify auto-deploy), link-choice advice, and QR code guide.
-- Added `marketing/flyer.html`, a printable 2-per-A4 flyer template with QR placeholder.
+- Added `marketing/flyer.html`, a printable single-copy A5 flyer template.
 - Added `tools/make_qr.py` for QR codes (not part of the app itself).
-- Planned: "Machine busy? Swap it" alternative-exercise suggestions.
 - Planned: PNG icons for the best Android install prompt.
 - Planned: optional free cloud sync.
+
+## [1.1.0] - 2026-12-18
+### Added
+- "Busy?" buttons suggest same-muscle exercise alternatives, prioritizing different equipment.
+- Alternatives can be logged directly or added to the exercise list and logged.
 
 ## [1.0.0] - 2026-12-10
 ### Added
