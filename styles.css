@@ -86,7 +86,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .welcome-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 14px 0; }
 .welcome-step { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 10px; }
 .welcome-step p { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
-.welcome-privacy { margin: 10px 0; font-size: .8rem; }
+.welcome-privacy, .welcome-install { margin: 10px 0; font-size: .8rem; }
 .active-workout .row { margin-top: 8px; }
 .rest-timer { margin-bottom: 10px; }
 .rest-timer h3 { margin: 0; }

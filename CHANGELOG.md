@@ -4,11 +4,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com). Versions follow 
 When you ship a change, also bump `CACHE` in `sw.js` so installed apps update.
 
 ## [Unreleased]
-- Docs: added Option D (GitHub + Netlify auto-deploy), link-choice advice, and QR code guide.
-- Added `marketing/flyer.html`, a printable single-copy A5 flyer template.
-- Added `tools/make_qr.py` for QR codes (not part of the app itself).
-- Planned: PNG icons for the best Android install prompt.
-- Planned: optional free cloud sync.
+
+## [1.4.1] - 2026-12-19
+### Added
+- Optional Home Screen installation tip on Welcome; clarified installation is optional in the user guide.
 
 ## [1.4.0] - 2026-12-19
 ### Added

@@ -199,6 +199,7 @@
             h('strong', {}, '3. Follow your progress'),
             h('p', {}, 'Today gives next-session advice; History and Progress show how you are doing.'))),
         h('p', { class: 'muted welcome-privacy' }, 'No account needed. Your workout data stays on this device. Tap ? Help anytime for details.'),
+        h('p', { class: 'muted welcome-install' }, 'Phone tip: Add Progression Coach to your Home Screen for quicker access. This is optional.'),
         h('div', { class: 'row' },
           h('button', { class: 'btn', onclick: addStarter }, 'Add starter exercises'),
           h('button', { class: 'btn secondary', onclick: () => show('settings') }, 'Add my own'))));

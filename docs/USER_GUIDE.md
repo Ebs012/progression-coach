@@ -9,6 +9,7 @@ Tap **? Help** in the header whenever you need a refresher; it is available from
 - **iPhone (Safari):** open the link > Share button > **Add to Home Screen**.
 - **Android (Chrome):** open the link > menu (three dots) > **Install app** / **Add to Home screen**.
 
+Adding it is optional; it gives you quicker, app-style access from your Home Screen.
 Installing matters on iPhone: otherwise Safari may erase the data if you don't open the app for a week.
 
 ## 2. Set up your exercises (once)
