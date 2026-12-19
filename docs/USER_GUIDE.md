@@ -14,12 +14,13 @@ Installing matters on iPhone: otherwise Safari may erase the data if you don't o
 
 ## 2. Set up your exercises (once)
 
-1. Tap **Today**. Choose **Add starter exercises**, or go to **Settings** and add your own.
-2. For each exercise set:
+1. On **Today**, choose **Add starter exercises** or **Add my own**. Later, open **Settings** and tap **Add my own** to reveal the form.
+2. For each exercise, enter:
    - **Routine / day** (e.g. Push, Pull, Legs)
    - **Min / Max reps** (e.g. 8 to 12)
    - **Target sets** (e.g. 3)
    - **Weight jump**: the smallest increase you can make (2.5 kg / 5 lb is typical)
+3. Tap **Add exercise**. It is saved on this device and appears on Today and Workout.
 
 ## 3. Log a workout
 

@@ -5,6 +5,11 @@ When you ship a change, also bump `CACHE` in `sw.js` so installed apps update.
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-19
+### Changed
+- Settings now reveals the custom exercise form when users select "Add my own"; the Welcome shortcut opens the form directly.
+- Help and the user guide explain how to add and save custom exercises through the updated flow.
+
 ## [1.4.1] - 2026-12-19
 ### Added
 - Optional Home Screen installation tip on Welcome; clarified installation is optional in the user guide.

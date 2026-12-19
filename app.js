@@ -202,7 +202,7 @@
         h('p', { class: 'muted welcome-install' }, 'Phone tip: Add Progression Coach to your Home Screen for quicker access. This is optional.'),
         h('div', { class: 'row' },
           h('button', { class: 'btn', onclick: addStarter }, 'Add starter exercises'),
-          h('button', { class: 'btn secondary', onclick: () => show('settings') }, 'Add my own'))));
+          h('button', { class: 'btn secondary', onclick: () => show('settings', true) }, 'Add my own'))));
       return;
     }
     const ready = readyList();
@@ -240,6 +240,9 @@
       h('div', { class: 'card' },
         h('h3', {}, 'How to use Progression Coach'),
         h('p', { class: 'muted' }, 'Your training data is stored on this device. No account or internet connection is needed to use the app.')),
+      h('div', { class: 'card' },
+        h('h3', {}, 'Add your own exercises or routines'),
+        h('p', {}, 'At any time, open Settings and tap Add my own to reveal the form. Enter an exercise name and Routine / day, set the rep range, target sets, and weight jump, then tap Add exercise. It is saved on this device and appears in Today and Workout.')),
       h('div', { class: 'card' },
         h('h3', {}, 'Quick log or live workout?'),
         h('p', {}, h('strong', {}, 'Quick log'), ' is for after training: enter all set reps, then tap Save quick log.'),
@@ -616,10 +619,11 @@
   }
 
   /* ---------- Settings ---------- */
-  function renderSettings() {
+  function renderSettings(openAddForm) {
     const root = $('#view-settings');
     root.replaceChildren();
     let editId = null;
+    let formOpen = openAddForm === true;
 
     const f = {
       name: h('input', { maxlength: '60', required: true, placeholder: 'e.g. Bench Press' }),
@@ -631,10 +635,18 @@
     };
     const routines = h('datalist', { id: 'routines' },
       [...new Set(state.exercises.map((e) => e.routine))].map((r) => h('option', { value: r })));
+    const formTitle = h('h3', {}, 'New exercise');
     const saveBtn = h('button', { class: 'btn', type: 'submit' }, 'Add exercise');
-    const cancelBtn = h('button', { class: 'btn secondary', type: 'button', hidden: true, onclick: () => renderSettings() }, 'Cancel edit');
+    const cancelBtn = h('button', { class: 'btn secondary', type: 'button', hidden: true, onclick: () => renderSettings(false) }, 'Cancel edit');
+    const addOwnBtn = h('button', { class: 'btn', type: 'button', 'aria-expanded': String(formOpen),
+      'aria-controls': 'add-exercise-form', onclick: () => {
+        formOpen = !formOpen;
+        form.hidden = !formOpen;
+        addOwnBtn.setAttribute('aria-expanded', String(formOpen));
+        if (formOpen) f.name.focus();
+      } }, 'Add my own');
 
-    const form = h('form', { class: 'card', onsubmit: (ev) => {
+    const form = h('form', { id: 'add-exercise-form', class: 'card', hidden: !formOpen, onsubmit: (ev) => {
       ev.preventDefault();
       const repMin = Math.round(num(f.repMin.value, 1, 100, 8));
       const repMax = Math.round(num(f.repMax.value, 1, 100, 12));
@@ -642,11 +654,12 @@
       const data = { name: str(f.name.value, 60), routine: str(f.routine.value, 40) || 'General', repMin, repMax,
         targetSets: Math.round(num(f.sets.value, 1, 20, 3)), increment: num(f.inc.value, 0.25, 100, 2.5) };
       if (!data.name) { toast('Enter a name.'); return; }
+      const wasEditing = Boolean(editId);
       if (editId) Object.assign(exById(editId), data);
       else state.exercises.push(Object.assign({ id: uid() }, data));
-      if (save()) { toast(editId ? 'Exercise updated.' : 'Exercise added.'); renderSettings(); }
+      if (save()) { toast(wasEditing ? 'Exercise updated.' : 'Exercise added.'); renderSettings(!wasEditing); }
     } },
-      h('h3', {}, 'Exercises'),
+      formTitle,
       h('label', {}, 'Name'), f.name,
       h('label', {}, 'Routine / day'), f.routine, routines,
       h('div', { class: 'row' },
@@ -656,7 +669,13 @@
         h('div', { class: 'grow' }, h('label', {}, 'Target sets'), f.sets),
         h('div', { class: 'grow' }, h('label', {}, 'Weight jump (' + state.unit + ')'), f.inc)),
       h('p', { class: 'row' }, saveBtn, cancelBtn));
-    root.append(form);
+    root.append(
+      h('div', { class: 'card' },
+        h('h3', {}, 'Exercises'),
+        h('p', { class: 'muted' }, 'Add an exercise and routine, or manage saved exercises below.'),
+        addOwnBtn),
+      form);
+    if (state.exercises.length) root.append(h('h2', {}, 'Your exercises'));
 
     state.exercises.forEach((e) => {
       root.append(h('div', { class: 'card row between' },
@@ -666,18 +685,20 @@
           h('button', { class: 'btn secondary small', onclick: () => {
             editId = e.id; f.name.value = e.name; f.routine.value = e.routine; f.repMin.value = e.repMin;
             f.repMax.value = e.repMax; f.sets.value = e.targetSets; f.inc.value = e.increment;
-            saveBtn.textContent = 'Save changes'; cancelBtn.hidden = false; window.scrollTo(0, 0);
+            formOpen = true; form.hidden = false; addOwnBtn.setAttribute('aria-expanded', 'true');
+            formTitle.textContent = 'Edit exercise'; saveBtn.textContent = 'Save changes';
+            cancelBtn.hidden = false; window.scrollTo(0, 0);
           } }, 'Edit'),
           h('button', { class: 'btn danger small', onclick: () => {
             if (!confirm('Delete "' + e.name + '" and all its logged sessions?')) return;
             state.exercises = state.exercises.filter((x) => x.id !== e.id);
             state.logs = state.logs.filter((l) => l.exerciseId !== e.id);
-            save(); renderSettings();
+            save(); renderSettings(formOpen);
           } }, 'Delete'))));
     });
 
     // Preferences
-    const unit = h('select', { 'aria-label': 'Weight unit', onchange: () => { state.unit = unit.value; save(); renderSettings(); } },
+    const unit = h('select', { 'aria-label': 'Weight unit', onchange: () => { state.unit = unit.value; save(); renderSettings(formOpen); } },
       h('option', { value: 'kg', selected: state.unit === 'kg' }, 'Kilograms (kg)'),
       h('option', { value: 'lb', selected: state.unit === 'lb' }, 'Pounds (lb)'));
     const theme = h('select', { 'aria-label': 'Display mode', onchange: () => {
