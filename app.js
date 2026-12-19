@@ -95,13 +95,14 @@
   }
 
   /* ---------- storage ---------- */
-  const emptyState = () => ({ v: 1, unit: 'kg', notify: false, lastNotified: '', exercises: [], logs: [] });
+  const emptyState = () => ({ v: 1, unit: 'kg', theme: 'system', notify: false, lastNotified: '', exercises: [], logs: [] });
 
   // Validates and cleans data from localStorage or an imported file.
   function sanitize(d) {
     if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('Not a valid backup file.');
     const s = emptyState();
     s.unit = d.unit === 'lb' ? 'lb' : 'kg';
+    s.theme = d.theme === 'light' || d.theme === 'dark' ? d.theme : 'system';
     s.notify = d.notify === true;
     s.lastNotified = str(d.lastNotified, 10);
     const ids = new Set();
@@ -143,6 +144,11 @@
   }
 
   let state = load();
+  function applyTheme() {
+    document.documentElement.dataset.theme = state.theme;
+  }
+  applyTheme();
+
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) {
       toast('Could not save. Storage is full or blocked (private mode?).');
@@ -192,7 +198,7 @@
           h('div', { class: 'welcome-step' },
             h('strong', {}, '3. Follow your progress'),
             h('p', {}, 'Today gives next-session advice; History and Progress show how you are doing.'))),
-        h('p', { class: 'muted' }, 'No account needed. Your workout data stays on this device. Tap ? Help anytime for details.'),
+        h('p', { class: 'muted welcome-privacy' }, 'No account needed. Your workout data stays on this device. Tap ? Help anytime for details.'),
         h('div', { class: 'row' },
           h('button', { class: 'btn', onclick: addStarter }, 'Add starter exercises'),
           h('button', { class: 'btn secondary', onclick: () => show('settings') }, 'Add my own'))));
@@ -248,7 +254,8 @@
         h('h3', {}, 'Machine busy?'),
         h('p', {}, 'Tap Busy? on an exercise in Today to see alternatives for the same muscle, prioritizing different equipment.')),
       h('div', { class: 'card' },
-        h('h3', {}, 'History, Progress, and backups'),
+        h('h3', {}, 'Settings, History, Progress, and backups'),
+        h('p', {}, 'In Settings > Display mode, choose Light, Dark, or System default.'),
         h('p', {}, 'History lists saved sessions; Progress charts estimated strength over time. In Settings, export a backup regularly before changing phones or clearing browser data.')),
       h('div', { class: 'row' },
         h('button', { class: 'btn secondary', onclick: () => show('today') }, 'Back to Today')));
@@ -672,10 +679,17 @@
     const unit = h('select', { 'aria-label': 'Weight unit', onchange: () => { state.unit = unit.value; save(); renderSettings(); } },
       h('option', { value: 'kg', selected: state.unit === 'kg' }, 'Kilograms (kg)'),
       h('option', { value: 'lb', selected: state.unit === 'lb' }, 'Pounds (lb)'));
+    const theme = h('select', { 'aria-label': 'Display mode', onchange: () => {
+      state.theme = theme.value; applyTheme(); save();
+    } },
+      h('option', { value: 'system', selected: state.theme === 'system' }, 'System default'),
+      h('option', { value: 'light', selected: state.theme === 'light' }, 'Light'),
+      h('option', { value: 'dark', selected: state.theme === 'dark' }, 'Dark'));
     const notifBtn = h('button', { class: 'btn secondary', onclick: toggleNotify },
       state.notify ? 'Turn reminders off' : 'Turn reminders on');
     root.append(h('div', { class: 'card' }, h('h3', {}, 'Preferences'),
       h('label', {}, 'Weight unit (changing it does not convert old logs)'), unit,
+      h('label', {}, 'Display mode'), theme,
       h('p', {}, notifBtn),
       h('p', { class: 'muted' }, 'Reminders show a notification when you open the app and an exercise is ready to progress. They never leave your device.')));
 
@@ -714,7 +728,7 @@
       try {
         const next = sanitize(JSON.parse(r.result));
         if (!confirm('Replace ALL current data with this backup (' + next.exercises.length + ' exercises, ' + next.logs.length + ' sessions)?')) return;
-        state = next; save(); show('today'); toast('Backup restored.');
+        state = next; applyTheme(); save(); show('today'); toast('Backup restored.');
       } catch (e) { toast('Could not read that file.'); }
     };
     r.readAsText(file);
@@ -723,6 +737,7 @@
   function wipe() {
     if (!confirm('Delete ALL exercises and sessions from this device? This cannot be undone.')) return;
     state = emptyState();
+    applyTheme();
     try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
     show('today'); toast('All data deleted.');
   }

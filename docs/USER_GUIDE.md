@@ -66,12 +66,17 @@ A green banner appears when something is ready to progress.
 - **Progress**: a chart of your estimated one-rep max. Going up means you're getting stronger,
   even when the weight didn't change.
 
-## 8. Reminders (optional)
+## 8. Choose your display mode
+
+Go to **Settings > Display mode** and choose **Light**, **Dark**, or **System default**. System default
+follows your device's appearance setting. Your choice is saved on this device and included in backups.
+
+## 9. Reminders (optional)
 
 **Settings > Turn reminders on.** When you open the app and something is ready, you get a notification.
 Reminders only fire when the app is opened; there's no server sending messages.
 
-## 9. Back up your data (important)
+## 10. Back up your data (important)
 
 Your data lives only on this device. Go to **Settings > Export backup** every few weeks. To move to a new
 phone, export on the old one and use **Import backup** on the new one.

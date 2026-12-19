@@ -10,6 +10,12 @@ When you ship a change, also bump `CACHE` in `sw.js` so installed apps update.
 - Planned: PNG icons for the best Android install prompt.
 - Planned: optional free cloud sync.
 
+## [1.4.0] - 2026-12-19
+### Added
+- Display mode preference for Light, Dark, or System default, saved with device data and backups.
+- Compact welcome steps and labeled navigation icons.
+- In-app Help explains how to choose a display mode.
+
 ## [1.3.0] - 2026-12-19
 ### Added
 - A clearer first-run welcome with setup steps and a persistent Help guide available from every screen.
