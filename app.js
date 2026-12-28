@@ -46,6 +46,10 @@
   }
 
   const REST_DURATIONS = [30, 45, 60, 90, 120, 180];
+  const CORE_STARTERS = [
+    { name: 'Cable Crunch', routine: 'Abs', repMin: 10, repMax: 15, targetSets: 3, increment: 2.5 },
+    { name: 'Machine Crunch', routine: 'Abs', repMin: 10, repMax: 15, targetSets: 3, increment: 2.5 }
+  ];
   const restTimer = { duration: 90, remaining: 90, endsAt: 0, running: false, interval: null, update: null };
   let activeWorkout = null;
   function restSecondsLeft() {
@@ -209,10 +213,21 @@
     if (ready.length) {
       root.append(h('div', { class: 'banner' }, ready.length + (ready.length === 1 ? ' exercise is' : ' exercises are') + ' ready to progress!'));
     }
+    root.append(h('p', { class: 'muted' }, 'Choose Plan session under a routine to see suggested weights, sets, and reps from your workout history.'));
     const groups = {};
     state.exercises.forEach((e) => { (groups[e.routine] = groups[e.routine] || []).push(e); });
-    Object.keys(groups).sort().forEach((routine) => {
-      root.append(h('h2', {}, routine));
+    Object.keys(groups).sort().forEach((routine, index) => {
+      const planId = 'routine-plan-' + index;
+      const planSlot = h('div', { id: planId, hidden: true });
+      const planButton = h('button', { class: 'btn secondary small', type: 'button',
+        'aria-expanded': 'false', 'aria-controls': planId, onclick: () => {
+          const opening = planSlot.hidden;
+          planSlot.hidden = !opening;
+          planButton.setAttribute('aria-expanded', String(opening));
+          if (opening) renderRoutinePlan(routine, groups[routine], planSlot);
+          else planSlot.replaceChildren();
+        } }, 'Plan session');
+      root.append(h('div', { class: 'row between routine-heading' }, h('h2', {}, routine), planButton), planSlot);
       groups[routine].forEach((ex) => {
         const sg = suggestFor(ex);
         const logs = logsFor(ex.id), last = logs[logs.length - 1];
@@ -234,6 +249,29 @@
     });
   }
 
+  function renderRoutinePlan(routine, exercises, slot) {
+    const items = exercises.map((ex) => {
+      const advice = suggestFor(ex);
+      const target = advice.next || { weight: null, sets: ex.targetSets, reps: ex.repMin };
+      return { exercise: ex, advice, target };
+    });
+    const list = h('ol', { class: 'routine-plan-list' }, items.map(({ exercise, advice, target }) =>
+      h('li', { class: 'routine-plan-item' },
+        h('strong', {}, exercise.name),
+        target.weight === null
+          ? h('p', {}, 'Choose a comfortable starting weight; ' + target.sets + ' sets x ' +
+            target.reps + ' reps (range ' + exercise.repMin + '-' + exercise.repMax + ').')
+          : h('p', {}, target.weight + ' ' + state.unit + ', ' + target.sets + ' sets x ' + target.reps + ' reps.'),
+        h('p', { class: 'muted' }, advice.message),
+        h('button', { class: 'btn secondary small', type: 'button',
+          onclick: () => show('log', exercise.id) }, 'Open workout'))));
+    const card = h('div', { class: 'card routine-plan' },
+      h('h3', {}, routine + ' session plan'),
+      h('p', { class: 'muted' }, 'Based on the latest log for each exercise. Adjust the plan to how you feel today.'),
+      list);
+    slot.replaceChildren(card);
+  }
+
   function renderHelp() {
     const root = $('#view-help');
     root.replaceChildren(
@@ -242,7 +280,11 @@
         h('p', { class: 'muted' }, 'Your training data is stored on this device. No account or internet connection is needed to use the app.')),
       h('div', { class: 'card' },
         h('h3', {}, 'Add your own exercises or routines'),
-        h('p', {}, 'At any time, open Settings and tap Add my own to reveal the form. Enter an exercise name and Routine / day, set the rep range, target sets, and weight jump, then tap Add exercise. It is saved on this device and appears in Today and Workout.')),
+        h('p', {}, 'At any time, open Settings and tap Add my own to reveal the form. Enter an exercise name and Routine / day, set the rep range, target sets, and weight jump, then tap Add exercise. It is saved on this device and appears in Today and Workout.'),
+        h('p', {}, 'Settings also has Add core / abs exercises for Cable Crunch and Machine Crunch.')),
+      h('div', { class: 'card' },
+        h('h3', {}, 'Plan a routine session'),
+        h('p', {}, 'On Today, tap Plan session beside a routine. The plan uses the latest workout log for each exercise. For exercises with no history, it suggests sets and reps but leaves the starting weight to you.')),
       h('div', { class: 'card' },
         h('h3', {}, 'Quick log or live workout?'),
         h('p', {}, h('strong', {}, 'Quick log'), ' is for after training: enter all set reps, then tap Save quick log.'),
@@ -260,7 +302,7 @@
       h('div', { class: 'card' },
         h('h3', {}, 'Settings, History, Progress, and backups'),
         h('p', {}, 'In Settings > Display mode, choose Light, Dark, or System default.'),
-        h('p', {}, 'History lists saved sessions; Progress charts estimated strength over time. In Settings, export a backup regularly before changing phones or clearing browser data.')),
+        h('p', {}, 'History lists saved sessions; tap Edit to correct an exercise, date, weight, sets, or reps. Progress charts estimated strength over time. In Settings, export a backup regularly before changing phones or clearing browser data.')),
       h('div', { class: 'row' },
         h('button', { class: 'btn secondary', onclick: () => show('today') }, 'Back to Today')));
   }
@@ -286,14 +328,39 @@
     });
   }
 
+  function makeCoreStarters() {
+    return CORE_STARTERS.map((exercise) => Object.assign({ id: uid() }, exercise));
+  }
+
+  function addCoreStarters() {
+    const existing = new Set(state.exercises.map((exercise) => exercise.name.toLowerCase()));
+    const additions = makeCoreStarters().filter((exercise) => !existing.has(exercise.name.toLowerCase()));
+    if (!additions.length) { toast('Core starter exercises are already added.'); return; }
+    state.exercises.push(...additions);
+    if (save()) {
+      renderSettings();
+      toast('Core starter exercises added.');
+    } else {
+      state.exercises.splice(-additions.length, additions.length);
+    }
+  }
+
   function addStarter() {
     const mk = (name, routine, repMin, repMax, targetSets, increment) =>
       ({ id: uid(), name, routine, repMin, repMax, targetSets, increment });
-    state.exercises.push(
+    const additions = [
       mk('Bench Press', 'Push', 6, 10, 3, 2.5), mk('Overhead Press', 'Push', 6, 10, 3, 2.5),
       mk('Barbell Row', 'Pull', 8, 12, 3, 2.5), mk('Lat Pulldown', 'Pull', 8, 12, 3, 2.5),
-      mk('Barbell Squat', 'Legs', 5, 8, 3, 5), mk('Romanian Deadlift', 'Legs', 8, 12, 3, 5));
-    save(); renderToday(); toast('Starter exercises added. Edit them in Settings.');
+      mk('Barbell Squat', 'Legs', 5, 8, 3, 5), mk('Romanian Deadlift', 'Legs', 8, 12, 3, 5),
+      ...makeCoreStarters()
+    ];
+    state.exercises.push(...additions);
+    if (save()) {
+      renderToday();
+      toast('Starter exercises added. Edit them in Settings.');
+    } else {
+      state.exercises.splice(-additions.length, additions.length);
+    }
   }
 
   /* ---------- Log ---------- */
@@ -550,24 +617,102 @@
     const root = $('#view-history');
     root.replaceChildren();
     if (!state.logs.length) { root.append(h('div', { class: 'card muted' }, 'No sessions logged yet.')); return; }
-    const filter = h('select', { 'aria-label': 'Filter by exercise', onchange: draw },
+    let editingId = null;
+    const filter = h('select', { 'aria-label': 'Filter by exercise', onchange: () => {
+      editingId = null; draw();
+    } },
       h('option', { value: '' }, 'All exercises'),
       state.exercises.map((e) => h('option', { value: e.id }, e.name)));
     const list = h('div');
     root.append(h('p', {}, filter), list);
+
+    function editForm(log) {
+      const exercise = h('select', { 'aria-label': 'Exercise' },
+        state.exercises.map((e) => h('option', { value: e.id, selected: e.id === log.exerciseId }, e.name)));
+      const when = h('input', { type: 'datetime-local', required: true,
+        value: localInputValue(new Date(log.ts)), 'aria-label': 'Session date and time' });
+      const weight = h('input', { type: 'number', min: '0', max: '2000', step: '0.25',
+        required: true, value: String(log.weight), 'aria-label': 'Weight (' + state.unit + ')' });
+      const setsN = h('input', { type: 'number', min: '1', max: '20', required: true,
+        value: String(log.sets.length), 'aria-label': 'Number of sets' });
+      const reps = h('div', { class: 'reps' });
+
+      function drawReps(values) {
+        const old = values || Array.from(reps.querySelectorAll('input')).map((input) => input.value);
+        const count = Number(setsN.value);
+        reps.replaceChildren();
+        if (!Number.isInteger(count) || count < 1 || count > 20) return;
+        for (let i = 0; i < count; i++) {
+          reps.append(h('input', { type: 'number', min: '0', max: '200', step: '1', required: true,
+            value: old[i] == null ? '' : old[i], 'aria-label': 'Reps for set ' + (i + 1) }));
+        }
+      }
+      drawReps(log.sets.map(String));
+      setsN.addEventListener('input', () => drawReps());
+
+      return h('form', { class: 'edit-log-form', onsubmit: (ev) => {
+        ev.preventDefault();
+        const weightValue = Number(weight.value), date = new Date(when.value);
+        const rawReps = Array.from(reps.querySelectorAll('input')).map((input) => input.value);
+        const repsValue = rawReps.map(Number);
+        if (!exById(exercise.value) || weight.value === '' || !isFinite(weightValue) ||
+            weightValue < 0 || weightValue > 2000 || !when.value || isNaN(date) ||
+            rawReps.length !== Number(setsN.value) ||
+            rawReps.some((value, i) => value === '' || !Number.isInteger(repsValue[i]) || repsValue[i] < 0 || repsValue[i] > 200)) {
+          toast('Check the exercise, date, weight, set count, and reps.');
+          return;
+        }
+        const previous = { exerciseId: log.exerciseId, ts: log.ts, weight: log.weight, sets: log.sets };
+        Object.assign(log, { exerciseId: exercise.value, ts: date.toISOString(), weight: weightValue, sets: repsValue });
+        state.logs.sort((a, b) => a.ts.localeCompare(b.ts));
+        if (save()) {
+          if (filter.value) filter.value = log.exerciseId;
+          editingId = null;
+          toast('Workout updated.');
+          draw();
+        } else {
+          Object.assign(log, previous);
+          state.logs.sort((a, b) => a.ts.localeCompare(b.ts));
+        }
+      } },
+        h('h4', {}, 'Edit workout'),
+        h('label', {}, 'Exercise'), exercise,
+        h('label', {}, 'Date and time'), when,
+        h('div', { class: 'row' },
+          h('div', { class: 'grow' }, h('label', {}, 'Weight (' + state.unit + ')'), weight),
+          h('div', { class: 'grow' }, h('label', {}, 'Number of sets'), setsN)),
+        h('label', {}, 'Reps in each set'), reps,
+        h('div', { class: 'row' },
+          h('button', { class: 'btn small', type: 'submit' }, 'Save changes'),
+          h('button', { class: 'btn secondary small', type: 'button', onclick: () => {
+            editingId = null; draw();
+          } }, 'Cancel')));
+    }
+
     function draw() {
       list.replaceChildren();
-      state.logs.filter((l) => !filter.value || l.exerciseId === filter.value).slice().reverse().slice(0, 300).forEach((l) => {
+      const visibleLogs = state.logs.filter((l) => !filter.value || l.exerciseId === filter.value);
+      if (editingId && !visibleLogs.some((log) => log.id === editingId)) editingId = null;
+      visibleLogs.slice().reverse().slice(0, 300).forEach((l) => {
         const ex = exById(l.exerciseId);
-        list.append(h('div', { class: 'card row between' },
-          h('div', {}, h('strong', {}, ex ? ex.name : 'Deleted exercise'),
+        const entry = h('div', { class: 'card history-entry' },
+          h('div', { class: 'row between' },
+            h('div', {}, h('strong', {}, ex ? ex.name : 'Deleted exercise'),
             h('div', {}, l.weight + ' ' + state.unit + ' x ' + l.sets.join(' / ') + ' (' + l.sets.length + ' sets)'),
-            h('div', { class: 'muted' }, fmtDate(l.ts))),
-          h('button', { class: 'btn danger small', 'aria-label': 'Delete this session', onclick: () => {
-            if (!confirm('Delete this session?')) return;
-            state.logs = state.logs.filter((x) => x.id !== l.id);
-            save(); draw();
-          } }, 'Delete')));
+              h('div', { class: 'muted' }, fmtDate(l.ts))),
+            h('div', { class: 'row' },
+              h('button', { class: 'btn secondary small', 'aria-label': 'Edit this session', onclick: () => {
+                editingId = l.id; draw();
+              } }, 'Edit'),
+              h('button', { class: 'btn danger small', 'aria-label': 'Delete this session', onclick: () => {
+                if (!confirm('Delete this session?')) return;
+                const index = state.logs.indexOf(l);
+                state.logs.splice(index, 1);
+                if (save()) draw();
+                else state.logs.splice(index, 0, l);
+              } }, 'Delete'))));
+        if (editingId === l.id) entry.append(editForm(l));
+        list.append(entry);
       });
     }
     draw();
@@ -673,7 +818,9 @@
       h('div', { class: 'card' },
         h('h3', {}, 'Exercises'),
         h('p', { class: 'muted' }, 'Add an exercise and routine, or manage saved exercises below.'),
-        addOwnBtn),
+        h('div', { class: 'row' },
+          addOwnBtn,
+          h('button', { class: 'btn secondary', type: 'button', onclick: addCoreStarters }, 'Add core / abs exercises'))),
       form);
     if (state.exercises.length) root.append(h('h2', {}, 'Your exercises'));
 

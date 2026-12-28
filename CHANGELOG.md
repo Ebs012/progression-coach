@@ -5,6 +5,12 @@ When you ship a change, also bump `CACHE` in `sw.js` so installed apps update.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-19
+### Added
+- Per-routine next-session plans based on the latest workout logs; exercises without history do not receive guessed starting weights.
+- Inline editing of saved workout logs from History.
+- Cable Crunch and Machine Crunch starter exercises, also addable from Settings for existing setups.
+
 ## [1.4.2] - 2026-12-19
 ### Changed
 - Settings now reveals the custom exercise form when users select "Add my own"; the Welcome shortcut opens the form directly.

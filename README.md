@@ -6,6 +6,9 @@ to tell you exactly what to do next time.
 
 - **Machine busy?** Get same-muscle exercise alternatives, prioritizing different equipment.
 - **Workout aid:** Log sets as you train, with a rest timer between sets; quick logging remains available.
+- **Routine plans:** See a next-session plan for each routine, based on the latest logs; plans do not guess starting weights for unlogged exercises.
+- **Editable history:** Correct the exercise, date, weight, sets, or reps in a saved workout.
+- **Core starters:** Add cable and machine crunches from Settings, or choose them with the starter exercises.
 - **Easy to learn:** A first-run setup guide and in-app Help remain available throughout the app.
 - **Personalized appearance:** Choose Light, Dark, or System default in Settings.
 - **Zero cost:** static files only. Host free on GitHub Pages, Netlify or Cloudflare Pages.

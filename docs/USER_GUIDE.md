@@ -14,7 +14,7 @@ Installing matters on iPhone: otherwise Safari may erase the data if you don't o
 
 ## 2. Set up your exercises (once)
 
-1. On **Today**, choose **Add starter exercises** or **Add my own**. Later, open **Settings** and tap **Add my own** to reveal the form.
+1. On **Today**, choose **Add starter exercises** or **Add my own**. Starter exercises include an Abs routine. Later, open **Settings** and tap **Add my own** to reveal the form; use **Add core / abs exercises** to add the crunch starters to an existing setup.
 2. For each exercise, enter:
    - **Routine / day** (e.g. Push, Pull, Legs)
    - **Min / Max reps** (e.g. 8 to 12)
@@ -62,23 +62,29 @@ guess that looks wrong.
 
 A green banner appears when something is ready to progress.
 
-## 7. Check progress
+## 7. Plan a routine session
 
-- **History**: every session; filter by exercise; delete a mistake.
+On **Today**, tap **Plan session** beside a routine (for example, Legs). The plan uses each exercise's latest log and progression advice to suggest its weight, sets, and reps. For an exercise with no history, it suggests the configured sets and minimum reps but asks you to choose a comfortable starting weight; it will not guess one.
+
+Routine names organize your exercises; this is not a weekday calendar or a full weekly schedule. Adjust any suggestion to your ability and how you feel that day.
+
+## 8. Check progress
+
+- **History**: every session; filter by exercise; tap **Edit** to correct an exercise, date/time, weight, set count, or reps. Delete a mistake with **Delete**.
 - **Progress**: a chart of your estimated one-rep max. Going up means you're getting stronger,
   even when the weight didn't change.
 
-## 8. Choose your display mode
+## 9. Choose your display mode
 
 Go to **Settings > Display mode** and choose **Light**, **Dark**, or **System default**. System default
 follows your device's appearance setting. Your choice is saved on this device and included in backups.
 
-## 9. Reminders (optional)
+## 10. Reminders (optional)
 
 **Settings > Turn reminders on.** When you open the app and something is ready, you get a notification.
 Reminders only fire when the app is opened; there's no server sending messages.
 
-## 10. Back up your data (important)
+## 11. Back up your data (important)
 
 Your data lives only on this device. Go to **Settings > Export backup** every few weeks. To move to a new
 phone, export on the old one and use **Import backup** on the new one.
