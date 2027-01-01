@@ -1,5 +1,5 @@
 // Offline cache. Bump CACHE whenever you change any file so users get the update.
-const CACHE = 'progression-coach-v1.7.4';
+const CACHE = 'progression-coach-v1.7.5';
 const FILES = ['./', 'index.html', 'src/styles.css', 'src/progression.js', 'src/routine-sessions.js', 'src/app.js',
   'addons/machine-busy-swap/swaps.js', 'addons/machine-busy-swap/swaps.css',
   'manifest.webmanifest', 'assets/icon.svg'];
