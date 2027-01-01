@@ -3,6 +3,7 @@
 
   const KEY = 'pc.v1';
   const P = window.Progression;
+  const RoutineSessions = window.RoutineSessions;
   const $ = (s) => document.querySelector(s);
 
   /* ---------- helpers ---------- */
@@ -46,7 +47,15 @@
   }
 
   const REST_DURATIONS = [30, 45, 60, 90, 120, 180];
+  const SESSION_DURATIONS = [30, 45, 60, 90, 120];
+  const SESSION_SNOOZE_SECONDS = 5 * 60;
+  const CORE_STARTERS = [
+    { name: 'Cable Crunch', routine: 'Abs', repMin: 10, repMax: 15, targetSets: 3, increment: 2.5 },
+    { name: 'Machine Crunch', routine: 'Abs', repMin: 10, repMax: 15, targetSets: 3, increment: 2.5 }
+  ];
   const restTimer = { duration: 90, remaining: 90, endsAt: 0, running: false, interval: null, update: null };
+  const routineTimers = new Map();
+  let alarmAudioContext = null;
   let activeWorkout = null;
   function restSecondsLeft() {
     return restTimer.running
@@ -94,8 +103,168 @@
     updateRestTimer();
   }
 
+  function getRoutineTimer(routine) {
+    if (!routineTimers.has(routine)) {
+      const duration = 60 * 60;
+      routineTimers.set(routine, {
+        duration, remaining: duration, endsAt: 0, running: false, alarm: false,
+        sessionId: null, startedAt: null, interval: null, update: null
+      });
+    }
+    return routineTimers.get(routine);
+  }
+
+  function routineSecondsLeft(timer) {
+    return timer.running ? Math.max(0, Math.ceil((timer.endsAt - Date.now()) / 1000)) : timer.remaining;
+  }
+
+  function formatTimer(seconds) {
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  }
+
+  function formatElapsed(seconds) {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const remainingSeconds = seconds % 60;
+    return [hours ? hours + 'h' : '', minutes ? minutes + 'm' : '',
+      !hours && !minutes ? remainingSeconds + 's' : ''].filter(Boolean).join(' ');
+  }
+
+  function playRoutineAlarm(routine) {
+    if (navigator.vibrate) {
+      try { navigator.vibrate([250, 120, 250, 120, 500]); }
+      catch (error) { console.error('Unable to vibrate for the routine timer.', error); }
+    }
+    if (state.timerAlertMode === 'sound-vibration' && alarmAudioContext && alarmAudioContext.state === 'running') {
+      try {
+        [0, 0.35, 0.7].forEach((delay) => {
+          const oscillator = alarmAudioContext.createOscillator();
+          const gain = alarmAudioContext.createGain();
+          oscillator.frequency.value = 880;
+          gain.gain.setValueAtTime(0.0001, alarmAudioContext.currentTime + delay);
+          gain.gain.exponentialRampToValueAtTime(0.16, alarmAudioContext.currentTime + delay + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, alarmAudioContext.currentTime + delay + 0.22);
+          oscillator.connect(gain);
+          gain.connect(alarmAudioContext.destination);
+          oscillator.start(alarmAudioContext.currentTime + delay);
+          oscillator.stop(alarmAudioContext.currentTime + delay + 0.24);
+        });
+      } catch (error) {
+        console.error('Unable to play the routine timer alarm.', error);
+      }
+    }
+    if (state.timerAlertMode === 'sound-vibration' &&
+        state.notify && 'Notification' in window && Notification.permission === 'granted') {
+      const title = routine + ' timer finished';
+      if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready.then((registration) =>
+          registration.showNotification(title, { body: 'Your planned session time is up.', icon: 'assets/icon.svg' })
+        ).catch((error) => console.error('Unable to show the timer notification.', error));
+      } else {
+        try { new Notification(title, { body: 'Your planned session time is up.' }); }
+        catch (error) { console.error('Unable to show the timer notification.', error); }
+      }
+    }
+  }
+
+  function saveRoutineSession(timer, routine, endedAt) {
+    if (!timer.sessionId || timer.startedAt == null) return true;
+    RoutineSessions.complete(state.routineSessions, {
+      id: timer.sessionId, routine, startedAt: timer.startedAt, endedAt
+    });
+    const saved = save();
+    if (saved && !$('#view-history').hidden) renderHistory();
+    return saved;
+  }
+
+  function updateRoutineTimer(routine) {
+    const timer = getRoutineTimer(routine);
+    if (timer.running) {
+      timer.remaining = routineSecondsLeft(timer);
+      if (timer.remaining === 0) {
+        timer.running = false;
+        timer.alarm = true;
+        clearInterval(timer.interval);
+        timer.interval = null;
+        const saved = saveRoutineSession(timer, routine, timer.endsAt);
+        toast(saved ? routine + ' timer finished.' :
+          routine + ' timer finished, but its history could not be saved.');
+        playRoutineAlarm(routine);
+      }
+    }
+    if (timer.update) timer.update();
+  }
+
+  function startRoutineTimer(routine, duration) {
+    const timer = getRoutineTimer(routine);
+    if (!timer.sessionId) {
+      timer.sessionId = uid();
+      timer.startedAt = Date.now();
+    }
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (Audio) {
+      try {
+        if (!alarmAudioContext || alarmAudioContext.state === 'closed') alarmAudioContext = new Audio();
+        if (alarmAudioContext.state === 'suspended') {
+          alarmAudioContext.resume().catch((error) => console.error('Unable to enable timer audio.', error));
+        }
+      } catch (error) {
+        console.error('Unable to enable timer audio.', error);
+      }
+    }
+    if (timer.interval) clearInterval(timer.interval);
+    if (duration) {
+      timer.duration = duration * 60;
+      timer.remaining = timer.duration;
+    } else if (timer.remaining <= 0) {
+      timer.remaining = timer.duration;
+    }
+    timer.alarm = false;
+    timer.endsAt = Date.now() + timer.remaining * 1000;
+    timer.running = true;
+    timer.interval = setInterval(() => updateRoutineTimer(routine), 250);
+    updateRoutineTimer(routine);
+  }
+
+  function pauseRoutineTimer(routine) {
+    const timer = getRoutineTimer(routine);
+    if (!timer.running) return;
+    timer.remaining = routineSecondsLeft(timer);
+    timer.running = false;
+    clearInterval(timer.interval);
+    timer.interval = null;
+    updateRoutineTimer(routine);
+  }
+
+  function snoozeRoutineTimer(routine) {
+    const timer = getRoutineTimer(routine);
+    timer.remaining = SESSION_SNOOZE_SECONDS;
+    startRoutineTimer(routine);
+  }
+
+  function stopRoutineTimer(routine) {
+    const timer = getRoutineTimer(routine);
+    saveRoutineSession(timer, routine, Date.now());
+    clearInterval(timer.interval);
+    timer.interval = null;
+    timer.running = false;
+    timer.alarm = false;
+    timer.remaining = timer.duration;
+    timer.sessionId = null;
+    timer.startedAt = null;
+    updateRoutineTimer(routine);
+  }
+
+  function clearRoutineTimers() {
+    routineTimers.forEach((timer) => clearInterval(timer.interval));
+    routineTimers.clear();
+  }
+
   /* ---------- storage ---------- */
-  const emptyState = () => ({ v: 1, unit: 'kg', theme: 'system', notify: false, lastNotified: '', exercises: [], logs: [] });
+  const emptyState = () => ({
+    v: 1, unit: 'kg', theme: 'system', notify: false, timerAlertMode: 'sound-vibration',
+    lastNotified: '', exercises: [], logs: [], routineSessions: [], plans: Object.create(null)
+  });
 
   // Validates and cleans data from localStorage or an imported file.
   function sanitize(d) {
@@ -104,7 +273,9 @@
     s.unit = d.unit === 'lb' ? 'lb' : 'kg';
     s.theme = d.theme === 'light' || d.theme === 'dark' ? d.theme : 'system';
     s.notify = d.notify === true;
+    s.timerAlertMode = d.timerAlertMode === 'vibration-only' ? 'vibration-only' : 'sound-vibration';
     s.lastNotified = str(d.lastNotified, 10);
+    s.routineSessions = RoutineSessions.sanitize(d.routineSessions);
     const ids = new Set();
     (Array.isArray(d.exercises) ? d.exercises : []).slice(0, 200).forEach((e) => {
       if (!e || typeof e !== 'object') return;
@@ -130,6 +301,30 @@
         weight: num(l.weight, 0, 2000, 0), sets });
     });
     s.logs.sort((a, b) => a.ts.localeCompare(b.ts));
+    if (d.plans && typeof d.plans === 'object' && !Array.isArray(d.plans)) {
+      Object.keys(d.plans).slice(0, 100).forEach((routineName) => {
+        const routine = str(routineName, 40);
+        if (!routine || !Array.isArray(d.plans[routineName])) return;
+        const seen = new Set();
+        s.plans[routine] = d.plans[routineName].slice(0, 200).reduce((plan, item) => {
+          if (!item || typeof item !== 'object' || seen.has(item.exerciseId)) return plan;
+          const exercise = s.exercises.find((candidate) => candidate.id === item.exerciseId);
+          if (!exercise || exercise.routine !== routine) return plan;
+          const weight = item.weight === null ? null : num(item.weight, 0, 2000, NaN);
+          if (weight === null || isFinite(weight)) {
+            seen.add(item.exerciseId);
+            plan.push({
+              exerciseId: exercise.id,
+              weight,
+              sets: Math.round(num(item.sets, 1, 20, exercise.targetSets)),
+              reps: Math.round(num(item.reps, 0, 200, exercise.repMin))
+            });
+          }
+          return plan;
+        }, []);
+        if (!s.plans[routine].length) delete s.plans[routine];
+      });
+    }
     return s;
   }
 
@@ -196,8 +391,11 @@
             h('strong', {}, '2. Track a workout'),
             h('p', {}, 'Quick log after training, or start a live workout to log sets with a rest timer.')),
           h('div', { class: 'welcome-step' },
-            h('strong', {}, '3. Follow your progress'),
-            h('p', {}, 'Today gives next-session advice; History and Progress show how you are doing.'))),
+            h('strong', {}, '3. Plan your routine'),
+            h('p', {}, 'Set targets in advance, then follow the exercise order while you train.')),
+          h('div', { class: 'welcome-step' },
+            h('strong', {}, '4. Follow your progress'),
+            h('p', {}, 'Today, History, and Progress help you see how you are doing.'))),
         h('p', { class: 'muted welcome-privacy' }, 'No account needed. Your workout data stays on this device. Tap ? Help anytime for details.'),
         h('p', { class: 'muted welcome-install' }, 'Phone tip: Add Progression Coach to your Home Screen for quicker access. This is optional.'),
         h('div', { class: 'row' },
@@ -209,14 +407,27 @@
     if (ready.length) {
       root.append(h('div', { class: 'banner' }, ready.length + (ready.length === 1 ? ' exercise is' : ' exercises are') + ' ready to progress!'));
     }
-    const groups = {};
+    root.append(h('p', { class: 'muted' }, 'Set a timer for a routine or plan an ordered workout with suggested, editable targets.'));
+    const groups = Object.create(null);
     state.exercises.forEach((e) => { (groups[e.routine] = groups[e.routine] || []).push(e); });
-    Object.keys(groups).sort().forEach((routine) => {
-      root.append(h('h2', {}, routine));
+    Object.keys(groups).sort().forEach((routine, index) => {
+      const planId = 'routine-plan-' + index;
+      const planSlot = h('div', { id: planId, hidden: true });
+      const planButton = h('button', { class: 'btn secondary small', type: 'button',
+        'aria-expanded': 'false', 'aria-controls': planId, onclick: () => {
+          const opening = planSlot.hidden;
+          planSlot.hidden = !opening;
+          planButton.setAttribute('aria-expanded', String(opening));
+          if (opening) renderRoutinePlan(routine, groups[routine], planSlot);
+          else planSlot.replaceChildren();
+        } }, 'Plan session');
+      const section = h('section', { class: 'routine-section routine-tone-' + (index % 4) },
+        h('div', { class: 'row between routine-heading' }, h('h2', {}, routine), planButton));
+      section.append(routineTimerControl(routine), planSlot);
       groups[routine].forEach((ex) => {
         const sg = suggestFor(ex);
         const logs = logsFor(ex.id), last = logs[logs.length - 1];
-        root.append(h('div', { class: 'card' },
+        section.append(h('div', { class: 'card routine-exercise' },
           h('div', { class: 'row between' },
             h('h3', {}, ex.name),
             h('span', {},
@@ -231,18 +442,183 @@
             h('button', { class: 'btn secondary small',
               onclick: (ev) => openSwap(ex, ev.currentTarget.closest('.card')) }, 'Busy?'))));
       });
+      root.append(section);
     });
+  }
+
+  function renderRoutinePlan(routine, exercises, slot) {
+    const savedPlan = state.plans[routine] || [];
+    const items = exercises.map((ex) => {
+      const advice = suggestFor(ex);
+      const target = advice.next || { weight: null, sets: ex.targetSets, reps: ex.repMin };
+      const saved = savedPlan.find((item) => item.exerciseId === ex.id);
+      return {
+        exercise: ex,
+        advice,
+        target: saved || { exerciseId: ex.id, weight: target.weight, sets: target.sets, reps: target.reps }
+      };
+    });
+    const fields = [];
+    const list = h('ol', { class: 'routine-plan-list' }, items.map(({ exercise, advice, target }) => {
+      const weight = h('input', { type: 'number', inputmode: 'decimal', min: '0', max: '2000', step: '0.25',
+        required: true, 'aria-label': exercise.name + ' weight (' + state.unit + ')',
+        placeholder: target.weight === null ? 'Set starting weight' : '', value: target.weight ?? '' });
+      const sets = h('input', { type: 'number', inputmode: 'numeric', min: '1', max: '20', step: '1',
+        required: true, 'aria-label': exercise.name + ' sets', value: target.sets });
+      const reps = h('input', { type: 'number', inputmode: 'numeric', min: '0', max: '200', step: '1',
+        required: true, 'aria-label': exercise.name + ' reps per set', value: target.reps });
+      fields.push({ exercise, weight, sets, reps });
+      return h('li', { class: 'routine-plan-item' },
+        h('strong', {}, exercise.name),
+        h('p', { class: 'muted' }, advice.message),
+        h('div', { class: 'row routine-plan-fields' },
+          h('div', { class: 'grow' }, h('label', {}, 'Weight (' + state.unit + ')'), weight),
+          h('div', { class: 'grow' }, h('label', {}, 'Sets'), sets),
+          h('div', { class: 'grow' }, h('label', {}, 'Reps per set'), reps)));
+    }));
+    function collectPlan() {
+      return fields.map(({ exercise, weight, sets, reps }) => ({
+        exerciseId: exercise.id,
+        weight: weight.value === '' ? null : Number(weight.value),
+        sets: Number(sets.value),
+        reps: Number(reps.value)
+      }));
+    }
+    function savePlan() {
+      const plan = collectPlan();
+      const invalid = plan.some((item) => item.weight === null || !isFinite(item.weight) ||
+        item.weight < 0 || item.weight > 2000 || !Number.isInteger(item.sets) ||
+        item.sets < 1 || item.sets > 20 || !Number.isInteger(item.reps) ||
+        item.reps < 0 || item.reps > 200);
+      if (invalid) {
+        toast('Enter a valid weight, set count, and reps for each exercise.');
+        return null;
+      }
+      const previous = state.plans[routine];
+      state.plans[routine] = plan;
+      if (!save()) {
+        if (previous) state.plans[routine] = previous;
+        else delete state.plans[routine];
+        return null;
+      }
+      return plan;
+    }
+    const startButton = h('button', { class: 'btn', type: 'button', onclick: () => {
+      if (activeWorkout) {
+        toast('Finish or cancel the current workout before starting a routine.');
+        return;
+      }
+      const plan = savePlan();
+      if (!plan) return;
+      startRoutineTimer(routine);
+      startPlannedRoutine(routine, plan);
+    } }, 'Start planned session');
+    const saveButton = h('button', { class: 'btn secondary', type: 'button', onclick: () => {
+      if (savePlan()) toast('Routine plan saved.');
+    } }, 'Save plan');
+    const card = h('div', { class: 'card routine-plan' },
+      h('h3', {}, routine + ' session plan'),
+      h('p', { class: 'muted' }, 'Set your targets before training. Exercises run in this order; your saved targets appear next time.'),
+      list,
+      h('div', { class: 'row' }, saveButton, startButton));
+    slot.replaceChildren(card);
+  }
+
+  function routineTimerControl(routine) {
+    const timer = getRoutineTimer(routine);
+    const duration = h('select', { 'aria-label': routine + ' session timer duration', onchange: () => {
+      if (timer.running || timer.alarm) return;
+      timer.duration = Number(duration.value) * 60;
+      timer.remaining = timer.duration;
+      updateRoutineTimer(routine);
+    } }, SESSION_DURATIONS.map((minutes) =>
+      h('option', { value: minutes, selected: timer.duration === minutes * 60 }, minutes + ' min')));
+    const display = h('output', { class: 'session-timer-display', 'aria-label': routine + ' time remaining',
+      'aria-live': 'off' }, formatTimer(routineSecondsLeft(timer)));
+    const status = h('span', { class: 'muted session-timer-status', 'aria-live': 'polite' });
+    const start = h('button', { class: 'btn small', type: 'button', onclick: () =>
+      startRoutineTimer(routine, Number(duration.value)) }, 'Start timer');
+    const pause = h('button', { class: 'btn secondary small', type: 'button',
+      onclick: () => pauseRoutineTimer(routine) }, 'Pause');
+    const resume = h('button', { class: 'btn secondary small', type: 'button',
+      onclick: () => startRoutineTimer(routine) }, 'Resume');
+    const snooze = h('button', { class: 'btn small', type: 'button',
+      onclick: () => snoozeRoutineTimer(routine) }, 'Snooze 5 min');
+    const stop = h('button', { class: 'btn danger small', type: 'button',
+      onclick: () => stopRoutineTimer(routine) }, 'Stop');
+    timer.update = () => {
+      display.textContent = formatTimer(routineSecondsLeft(timer));
+      status.textContent = timer.alarm ? 'Time is up' :
+        timer.running ? 'Session timer running' :
+          timer.remaining < timer.duration ? 'Timer paused' : 'Set a timer for this routine';
+      duration.disabled = timer.running || timer.alarm;
+      start.hidden = timer.running || timer.alarm || timer.remaining < timer.duration;
+      pause.hidden = !timer.running;
+      resume.hidden = timer.running || timer.alarm || timer.remaining >= timer.duration;
+      snooze.hidden = !timer.alarm;
+      stop.hidden = !timer.running && !timer.alarm && timer.remaining >= timer.duration;
+    };
+    timer.update();
+    return h('div', { class: 'routine-timer' },
+      h('div', { class: 'row between' },
+        h('strong', {}, 'Session timer'),
+        display),
+      h('div', { class: 'row routine-timer-controls' }, duration, start, pause, resume, snooze, stop),
+      status,
+      h('p', { class: 'muted timer-note' }, 'Keep the app open for the most reliable alarm.'));
+  }
+
+  function startPlannedRoutine(routine, plan) {
+    if (!plan.length) {
+      toast('Add at least one exercise to this routine before starting.');
+      return;
+    }
+    const first = plan[0];
+    activeWorkout = {
+      exerciseId: first.exerciseId, ts: new Date().toISOString(), weight: first.weight,
+      plannedSets: first.sets, plannedReps: first.reps, sets: [], pendingReps: '', resting: false, update: null,
+      routineSession: { routine, items: plan, index: 0 }
+    };
+    restTimer.remaining = restTimer.duration;
+    show('log', first.exerciseId);
+    toast('Routine started. First up: ' + exById(first.exerciseId).name + '.');
+  }
+
+  function notifyNextExercise(exercise, routineSession) {
+    const position = routineSession.index + 1;
+    const message = 'Next up (' + position + ' of ' + routineSession.items.length + '): ' + exercise.name + '.';
+    toast(message);
+    if (state.notify && 'Notification' in window && Notification.permission === 'granted') {
+      if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready.then((registration) =>
+          registration.showNotification('Next exercise: ' + exercise.name, {
+            body: routineSession.routine + ' session · ' + position + ' of ' + routineSession.items.length,
+            icon: 'assets/icon.svg'
+          })
+        ).catch((error) => console.error('Unable to show the next-exercise notification.', error));
+      } else {
+        try { new Notification('Next exercise: ' + exercise.name); }
+        catch (error) { console.error('Unable to show the next-exercise notification.', error); }
+      }
+    }
   }
 
   function renderHelp() {
     const root = $('#view-help');
-    root.replaceChildren(
+    const sections = [
       h('div', { class: 'card' },
         h('h3', {}, 'How to use Progression Coach'),
         h('p', { class: 'muted' }, 'Your training data is stored on this device. No account or internet connection is needed to use the app.')),
       h('div', { class: 'card' },
         h('h3', {}, 'Add your own exercises or routines'),
-        h('p', {}, 'At any time, open Settings and tap Add my own to reveal the form. Enter an exercise name and Routine / day, set the rep range, target sets, and weight jump, then tap Add exercise. It is saved on this device and appears in Today and Workout.')),
+        h('p', {}, 'At any time, open Settings and tap Add custom exercise to reveal the form. Enter an exercise name and Routine / day, set the rep range, target sets, and weight jump, then tap Add exercise. It is saved on this device and appears in Today and Workout.'),
+        h('p', {}, 'The first-run Welcome screen also offers a balanced starter set across Push, Pull, Legs, and Abs.')),
+      h('div', { class: 'card' },
+        h('h3', {}, 'Plan a routine session'),
+        h('p', {}, 'On Today, open Plan session beside a routine. Set the weight, sets, and reps for each exercise; targets are suggested from your latest logs and saved on this device. Start planned session to work through the exercises in order.')),
+      h('div', { class: 'card' },
+        h('h3', {}, 'Routine timer'),
+        h('p', {}, 'Choose 30 to 120 minutes and start a timer beside any routine. Completed and stopped timers are saved in History; snoozing updates the same entry. The recorded duration includes pauses and snoozes. In Settings, choose sound plus vibration or vibration only. Keep the app open for the most reliable alert; mobile browsers may delay timers and alarms while the app is backgrounded or closed.')),
       h('div', { class: 'card' },
         h('h3', {}, 'Quick log or live workout?'),
         h('p', {}, h('strong', {}, 'Quick log'), ' is for after training: enter all set reps, then tap Save quick log.'),
@@ -260,7 +636,32 @@
       h('div', { class: 'card' },
         h('h3', {}, 'Settings, History, Progress, and backups'),
         h('p', {}, 'In Settings > Display mode, choose Light, Dark, or System default.'),
-        h('p', {}, 'History lists saved sessions; Progress charts estimated strength over time. In Settings, export a backup regularly before changing phones or clearing browser data.')),
+        h('p', {}, 'History lists workout logs and completed routine timer sessions; tap Edit to correct workout details or Delete to remove an entry. Progress charts estimated strength over time. In Settings, export a backup regularly before changing phones or clearing browser data.'))
+    ];
+    const search = h('input', { id: 'help-search', type: 'search', placeholder: 'Try “timer” or “backup”',
+      autocomplete: 'off', 'aria-label': 'Search help topics' });
+    const results = h('p', { class: 'muted', role: 'status', 'aria-live': 'polite' }, 'Search help topics by keyword.');
+    const noResults = h('div', { class: 'card muted', hidden: true }, 'No help topics match your search.');
+    search.addEventListener('input', () => {
+      const query = search.value.trim().toLocaleLowerCase();
+      let matchCount = 0;
+      sections.forEach((section) => {
+        const matches = !query || section.textContent.toLocaleLowerCase().includes(query);
+        section.hidden = !matches;
+        if (matches) matchCount++;
+      });
+      results.textContent = query
+        ? matchCount + (matchCount === 1 ? ' help section found.' : ' help sections found.')
+        : 'Search help topics by keyword.';
+      noResults.hidden = !query || matchCount > 0;
+    });
+    root.replaceChildren(
+      h('div', { class: 'card help-search' },
+        h('label', { for: 'help-search' }, 'Search Help'),
+        search,
+        results),
+      noResults,
+      ...sections,
       h('div', { class: 'row' },
         h('button', { class: 'btn secondary', onclick: () => show('today') }, 'Back to Today')));
   }
@@ -286,14 +687,26 @@
     });
   }
 
-  function addStarter() {
+  function makeStarterExercises() {
     const mk = (name, routine, repMin, repMax, targetSets, increment) =>
       ({ id: uid(), name, routine, repMin, repMax, targetSets, increment });
-    state.exercises.push(
+    return [
       mk('Bench Press', 'Push', 6, 10, 3, 2.5), mk('Overhead Press', 'Push', 6, 10, 3, 2.5),
       mk('Barbell Row', 'Pull', 8, 12, 3, 2.5), mk('Lat Pulldown', 'Pull', 8, 12, 3, 2.5),
-      mk('Barbell Squat', 'Legs', 5, 8, 3, 5), mk('Romanian Deadlift', 'Legs', 8, 12, 3, 5));
-    save(); renderToday(); toast('Starter exercises added. Edit them in Settings.');
+      mk('Barbell Squat', 'Legs', 5, 8, 3, 5), mk('Romanian Deadlift', 'Legs', 8, 12, 3, 5),
+      ...CORE_STARTERS.map((exercise) => Object.assign({ id: uid() }, exercise))
+    ];
+  }
+
+  function addStarter() {
+    const additions = makeStarterExercises();
+    state.exercises.push(...additions);
+    if (save()) {
+      renderToday();
+      toast('Starter exercises added. Edit them in Settings.');
+    } else {
+      state.exercises.splice(-additions.length, additions.length);
+    }
   }
 
   /* ---------- Log ---------- */
@@ -348,6 +761,7 @@
     const workout = activeWorkout;
     const ex = exById(workout.exerciseId);
     if (!ex) {
+      if (workout.routineSession) stopRoutineTimer(workout.routineSession.routine);
       activeWorkout = null;
       restTimer.update = null;
       resetRestTimer();
@@ -356,6 +770,7 @@
       return;
     }
 
+    const routineSession = workout.routineSession;
     const progress = h('p', { class: 'muted', 'aria-live': 'polite' });
     const repsInput = h('input', { id: 'active-reps', type: 'number', inputmode: 'numeric', min: '0', max: '200',
       'aria-label': 'Reps for set ' + (workout.sets.length + 1), value: workout.pendingReps || '' });
@@ -426,15 +841,41 @@
         return;
       }
       const sg = suggestFor(ex);
-      activeWorkout = null;
       restTimer.update = null;
       resetRestTimer();
-      toast('Saved. Next: ' + sg.message);
+      if (routineSession && routineSession.index + 1 < routineSession.items.length) {
+        routineSession.index += 1;
+        const next = routineSession.items[routineSession.index];
+        const nextExercise = exById(next.exerciseId);
+        if (!nextExercise) {
+          activeWorkout = null;
+          stopRoutineTimer(routineSession.routine);
+          toast('The next exercise was removed. Routine ended.');
+          show('today');
+          return;
+        }
+        activeWorkout = {
+          exerciseId: next.exerciseId, ts: new Date().toISOString(), weight: next.weight,
+          plannedSets: next.sets, plannedReps: next.reps, sets: [], pendingReps: '',
+          resting: false, update: null, routineSession
+        };
+        show('log', next.exerciseId);
+        notifyNextExercise(nextExercise, routineSession);
+        return;
+      }
+      activeWorkout = null;
+      if (routineSession) {
+        stopRoutineTimer(routineSession.routine);
+        toast('Routine complete. ' + sg.message);
+      } else {
+        toast('Saved. Next: ' + sg.message);
+      }
       show('today');
     });
 
     const cancelButton = h('button', { class: 'btn danger small', type: 'button', onclick: () => {
       if (workout.sets.length && !confirm('Cancel this workout? Its logged sets will be discarded.')) return;
+      if (routineSession) stopRoutineTimer(routineSession.routine);
       activeWorkout = null;
       restTimer.update = null;
       resetRestTimer();
@@ -445,8 +886,14 @@
     updateWorkoutControls();
     root.append(
       h('div', { class: 'card active-workout' },
-        h('h3', {}, 'Workout in progress'),
-        h('p', {}, h('strong', {}, ex.name), ' - ' + workout.weight + ' ' + state.unit),
+        h('h3', {}, routineSession
+          ? routineSession.routine + ' · exercise ' + (routineSession.index + 1) + ' of ' + routineSession.items.length
+          : 'Workout in progress'),
+        h('p', {}, h('strong', {}, ex.name), ' - ' + workout.weight + ' ' + state.unit,
+          workout.plannedReps === undefined ? '' : ' · target ' + workout.plannedSets + ' x ' + workout.plannedReps + ' reps'),
+        routineSession && routineSession.index + 1 < routineSession.items.length
+          ? h('p', { class: 'muted next-exercise' }, 'Up next: ' + exById(routineSession.items[routineSession.index + 1].exerciseId)?.name)
+          : null,
         progress,
         repsLabel,
         repsInput,
@@ -455,6 +902,7 @@
           ? h('p', { class: 'muted' }, 'Completed: ' + workout.sets.map((reps, i) => 'Set ' + (i + 1) + ': ' + reps + ' reps').join(', '))
           : h('p', { class: 'muted' }, 'Log one set at a time. Your session is saved when you finish.'),
         h('div', { class: 'row' }, saveButton, cancelButton)),
+      routineTimerControl(ex.routine),
       restTimerControl());
   }
 
@@ -498,7 +946,7 @@
         return;
       }
       activeWorkout = { exerciseId: ex.id, ts: t.toISOString(), weight: w, plannedSets,
-        sets: [], pendingReps: '', resting: false, update: null };
+        sets: [], pendingReps: '', resting: false, update: null, routineSession: null };
       restTimer.remaining = restTimer.duration;
       show('log', ex.id);
     }
@@ -549,25 +997,137 @@
   function renderHistory() {
     const root = $('#view-history');
     root.replaceChildren();
-    if (!state.logs.length) { root.append(h('div', { class: 'card muted' }, 'No sessions logged yet.')); return; }
-    const filter = h('select', { 'aria-label': 'Filter by exercise', onchange: draw },
-      h('option', { value: '' }, 'All exercises'),
-      state.exercises.map((e) => h('option', { value: e.id }, e.name)));
+    if (!state.logs.length && !state.routineSessions.length) {
+      root.append(h('div', { class: 'card muted' }, 'No sessions logged yet.'));
+      return;
+    }
+    let editingId = null;
+    const filter = h('select', { 'aria-label': 'Filter sessions', onchange: () => {
+      editingId = null; draw();
+    } },
+      h('option', { value: '' }, 'All sessions'),
+      state.exercises.map((e) => h('option', { value: e.id }, e.name)),
+      [...new Set(state.routineSessions.map((session) => session.routine))].map((routine) =>
+        h('option', { value: 'timer:' + routine }, routine + ' timer')));
     const list = h('div');
     root.append(h('p', {}, filter), list);
+
+    function editForm(log) {
+      const exercise = h('select', { 'aria-label': 'Exercise' },
+        state.exercises.map((e) => h('option', { value: e.id, selected: e.id === log.exerciseId }, e.name)));
+      const when = h('input', { type: 'datetime-local', required: true,
+        value: localInputValue(new Date(log.ts)), 'aria-label': 'Session date and time' });
+      const weight = h('input', { type: 'number', min: '0', max: '2000', step: '0.25',
+        required: true, value: String(log.weight), 'aria-label': 'Weight (' + state.unit + ')' });
+      const setsN = h('input', { type: 'number', min: '1', max: '20', required: true,
+        value: String(log.sets.length), 'aria-label': 'Number of sets' });
+      const reps = h('div', { class: 'reps' });
+
+      function drawReps(values) {
+        const old = values || Array.from(reps.querySelectorAll('input')).map((input) => input.value);
+        const count = Number(setsN.value);
+        reps.replaceChildren();
+        if (!Number.isInteger(count) || count < 1 || count > 20) return;
+        for (let i = 0; i < count; i++) {
+          reps.append(h('input', { type: 'number', min: '0', max: '200', step: '1', required: true,
+            value: old[i] == null ? '' : old[i], 'aria-label': 'Reps for set ' + (i + 1) }));
+        }
+      }
+      drawReps(log.sets.map(String));
+      setsN.addEventListener('input', () => drawReps());
+
+      return h('form', { class: 'edit-log-form', onsubmit: (ev) => {
+        ev.preventDefault();
+        const weightValue = Number(weight.value), date = new Date(when.value);
+        const rawReps = Array.from(reps.querySelectorAll('input')).map((input) => input.value);
+        const repsValue = rawReps.map(Number);
+        if (!exById(exercise.value) || weight.value === '' || !isFinite(weightValue) ||
+            weightValue < 0 || weightValue > 2000 || !when.value || isNaN(date) ||
+            rawReps.length !== Number(setsN.value) ||
+            rawReps.some((value, i) => value === '' || !Number.isInteger(repsValue[i]) || repsValue[i] < 0 || repsValue[i] > 200)) {
+          toast('Check the exercise, date, weight, set count, and reps.');
+          return;
+        }
+        const previous = { exerciseId: log.exerciseId, ts: log.ts, weight: log.weight, sets: log.sets };
+        Object.assign(log, { exerciseId: exercise.value, ts: date.toISOString(), weight: weightValue, sets: repsValue });
+        state.logs.sort((a, b) => a.ts.localeCompare(b.ts));
+        if (save()) {
+          if (filter.value) filter.value = log.exerciseId;
+          editingId = null;
+          toast('Workout updated.');
+          draw();
+        } else {
+          Object.assign(log, previous);
+          state.logs.sort((a, b) => a.ts.localeCompare(b.ts));
+        }
+      } },
+        h('h4', {}, 'Edit workout'),
+        h('label', {}, 'Exercise'), exercise,
+        h('label', {}, 'Date and time'), when,
+        h('div', { class: 'row' },
+          h('div', { class: 'grow' }, h('label', {}, 'Weight (' + state.unit + ')'), weight),
+          h('div', { class: 'grow' }, h('label', {}, 'Number of sets'), setsN)),
+        h('label', {}, 'Reps in each set'), reps,
+        h('div', { class: 'row' },
+          h('button', { class: 'btn small', type: 'submit' }, 'Save changes'),
+          h('button', { class: 'btn secondary small', type: 'button', onclick: () => {
+            editingId = null; draw();
+          } }, 'Cancel')));
+    }
+
     function draw() {
       list.replaceChildren();
-      state.logs.filter((l) => !filter.value || l.exerciseId === filter.value).slice().reverse().slice(0, 300).forEach((l) => {
+      const visibleLogs = state.logs.filter((l) => !filter.value || l.exerciseId === filter.value)
+        .map((log) => ({ type: 'workout', timestamp: log.ts, log }));
+      const visibleTimers = state.routineSessions
+        .filter((session) => !filter.value || filter.value === 'timer:' + session.routine)
+        .map((session) => ({ type: 'timer', timestamp: session.endedAt, session }));
+      const entries = visibleLogs.concat(visibleTimers)
+        .sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 300);
+      if (!entries.length) {
+        list.append(h('div', { class: 'card muted' }, 'No sessions match this filter.'));
+        return;
+      }
+      const visibleWorkoutLogs = visibleLogs.map((entry) => entry.log);
+      if (editingId && !visibleWorkoutLogs.some((log) => log.id === editingId)) editingId = null;
+      entries.forEach((item) => {
+        if (item.type === 'timer') {
+          const session = item.session;
+          list.append(h('div', { class: 'card history-entry' },
+            h('div', { class: 'row between' },
+              h('div', {},
+                h('strong', {}, session.routine + ' session timer'),
+                h('div', {}, formatElapsed(session.elapsedSeconds)),
+                h('div', { class: 'muted' }, fmtDate(session.endedAt))),
+              h('button', { class: 'btn danger small', 'aria-label': 'Delete this timer session', onclick: () => {
+                if (!confirm('Delete this timer session?')) return;
+                const index = state.routineSessions.indexOf(session);
+                state.routineSessions.splice(index, 1);
+                if (save()) draw();
+                else state.routineSessions.splice(index, 0, session);
+              } }, 'Delete'))));
+          return;
+        }
+        const l = item.log;
         const ex = exById(l.exerciseId);
-        list.append(h('div', { class: 'card row between' },
-          h('div', {}, h('strong', {}, ex ? ex.name : 'Deleted exercise'),
+        const entry = h('div', { class: 'card history-entry' },
+          h('div', { class: 'row between' },
+            h('div', {}, h('strong', {}, ex ? ex.name : 'Deleted exercise'),
             h('div', {}, l.weight + ' ' + state.unit + ' x ' + l.sets.join(' / ') + ' (' + l.sets.length + ' sets)'),
-            h('div', { class: 'muted' }, fmtDate(l.ts))),
-          h('button', { class: 'btn danger small', 'aria-label': 'Delete this session', onclick: () => {
-            if (!confirm('Delete this session?')) return;
-            state.logs = state.logs.filter((x) => x.id !== l.id);
-            save(); draw();
-          } }, 'Delete')));
+              h('div', { class: 'muted' }, fmtDate(l.ts))),
+            h('div', { class: 'row' },
+              h('button', { class: 'btn secondary small', 'aria-label': 'Edit this session', onclick: () => {
+                editingId = l.id; draw();
+              } }, 'Edit'),
+              h('button', { class: 'btn danger small', 'aria-label': 'Delete this session', onclick: () => {
+                if (!confirm('Delete this session?')) return;
+                const index = state.logs.indexOf(l);
+                state.logs.splice(index, 1);
+                if (save()) draw();
+                else state.logs.splice(index, 0, l);
+              } }, 'Delete'))));
+        if (editingId === l.id) entry.append(editForm(l));
+        list.append(entry);
       });
     }
     draw();
@@ -644,7 +1204,7 @@
         form.hidden = !formOpen;
         addOwnBtn.setAttribute('aria-expanded', String(formOpen));
         if (formOpen) f.name.focus();
-      } }, 'Add my own');
+      } }, 'Add custom exercise');
 
     const form = h('form', { id: 'add-exercise-form', class: 'card', hidden: !formOpen, onsubmit: (ev) => {
       ev.preventDefault();
@@ -672,8 +1232,9 @@
     root.append(
       h('div', { class: 'card' },
         h('h3', {}, 'Exercises'),
-        h('p', { class: 'muted' }, 'Add an exercise and routine, or manage saved exercises below.'),
-        addOwnBtn),
+        h('p', { class: 'muted' }, 'Add a custom exercise or manage your saved exercises below.'),
+        h('div', { class: 'row' },
+          addOwnBtn)),
       form);
     if (state.exercises.length) root.append(h('h2', {}, 'Your exercises'));
 
@@ -707,13 +1268,19 @@
       h('option', { value: 'system', selected: state.theme === 'system' }, 'System default'),
       h('option', { value: 'light', selected: state.theme === 'light' }, 'Light'),
       h('option', { value: 'dark', selected: state.theme === 'dark' }, 'Dark'));
+    const timerAlert = h('select', { 'aria-label': 'Timer alert mode', onchange: () => {
+      state.timerAlertMode = timerAlert.value; save();
+    } },
+      h('option', { value: 'sound-vibration', selected: state.timerAlertMode === 'sound-vibration' }, 'Sound + vibration'),
+      h('option', { value: 'vibration-only', selected: state.timerAlertMode === 'vibration-only' }, 'Vibration only'));
     const notifBtn = h('button', { class: 'btn secondary', onclick: toggleNotify },
       state.notify ? 'Turn reminders off' : 'Turn reminders on');
     root.append(h('div', { class: 'card' }, h('h3', {}, 'Preferences'),
       h('label', {}, 'Weight unit (changing it does not convert old logs)'), unit,
       h('label', {}, 'Display mode'), theme,
+      h('label', {}, 'Timer alert'), timerAlert,
       h('p', {}, notifBtn),
-      h('p', { class: 'muted' }, 'Reminders show a notification when you open the app and an exercise is ready to progress. They never leave your device.')));
+      h('p', { class: 'muted' }, 'Vibration-only mode does not play alarm audio or show timer notifications. Notifications can still remind you about progression and the next planned exercise. Timer alarms work best while the app is open; background delivery is not guaranteed.')));
 
     // Backup
     const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: importFile });
@@ -750,6 +1317,7 @@
       try {
         const next = sanitize(JSON.parse(r.result));
         if (!confirm('Replace ALL current data with this backup (' + next.exercises.length + ' exercises, ' + next.logs.length + ' sessions)?')) return;
+        clearRoutineTimers();
         state = next; applyTheme(); save(); show('today'); toast('Backup restored.');
       } catch (e) { toast('Could not read that file.'); }
     };
@@ -758,6 +1326,7 @@
 
   function wipe() {
     if (!confirm('Delete ALL exercises and sessions from this device? This cannot be undone.')) return;
+    clearRoutineTimers();
     state = emptyState();
     applyTheme();
     try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
@@ -774,7 +1343,7 @@
     const title = 'Time to progress!';
     const body = ready.slice(0, 3).map((e) => e.name).join(', ') + (ready.length > 3 ? ' and more' : '') + ' ready to level up.';
     if (navigator.serviceWorker && navigator.serviceWorker.ready) {
-      navigator.serviceWorker.ready.then((reg) => reg.showNotification(title, { body, icon: 'icon.svg' }))
+      navigator.serviceWorker.ready.then((reg) => reg.showNotification(title, { body, icon: 'assets/icon.svg' }))
         .catch(() => { try { new Notification(title, { body }); } catch (e) { /* ignore */ } });
     } else { try { new Notification(title, { body }); } catch (e) { /* ignore */ } }
   }
@@ -782,6 +1351,11 @@
   /* ---------- start ---------- */
   $('#help-button').addEventListener('click', () => show('help'));
   document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) routineTimers.forEach((timer, routine) => {
+      if (timer.running && routineSecondsLeft(timer) === 0) updateRoutineTimer(routine);
+    });
+  });
   show('today');
   maybeNotify();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

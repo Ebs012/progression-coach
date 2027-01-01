@@ -18,7 +18,7 @@ and included in the service-worker cache for offline use.
 |---|---|
 | `swaps.js` | Alternatives list, muscle guessing, and the suggestion panel |
 | `swaps.css` | Suggestion panel styling |
-| `swaps.test.js` | Unit tests: `node addons/machine-busy-swap/swaps.test.js` |
+| `../../tests/swaps.test.js` | Unit tests: `node tests/swaps.test.js` |
 
 ## Customizing alternatives
 

@@ -2,7 +2,8 @@
 
 Progression Coach tells you **when to lift heavier, do more reps, or add a set**, so you keep getting
 stronger instead of repeating the same workout. Your data stays on your phone. There is no account.
-Tap **? Help** in the header whenever you need a refresher; it is available from every screen.
+Tap **? Help** in the header whenever you need a refresher; it is available from every screen. Use
+the search field at the top of Help to find a topic without scrolling through every section.
 
 ## 1. Install it (30 seconds)
 
@@ -14,7 +15,7 @@ Installing matters on iPhone: otherwise Safari may erase the data if you don't o
 
 ## 2. Set up your exercises (once)
 
-1. On **Today**, choose **Add starter exercises** or **Add my own**. Later, open **Settings** and tap **Add my own** to reveal the form.
+1. On **Today**, choose **Add starter exercises** or **Add my own**. Starter exercises cover Push, Pull, Legs, and Abs. Later, open **Settings** and tap **Add custom exercise** to reveal the form for adding more exercises.
 2. For each exercise, enter:
    - **Routine / day** (e.g. Push, Pull, Legs)
    - **Min / Max reps** (e.g. 8 to 12)
@@ -39,8 +40,8 @@ The weight and sets are pre-filled with the app's recommendation. Change them to
 4. Tap **Save session** when all planned sets are complete, or **Save logged sets** to finish early. Use
    **Undo last set** if you entered the wrong reps. **Cancel workout** discards the in-progress sets.
 
-The timer keeps running if you switch app tabs. The workout is saved only when you tap a save button; reloading
-the app discards an in-progress workout.
+Rest and session timers keep counting if you switch app tabs while the app remains running. The workout is saved
+only when you tap a save button; reloading the app discards an in-progress workout and stops active timers.
 
 ## 5. Machine taken?
 
@@ -62,23 +63,34 @@ guess that looks wrong.
 
 A green banner appears when something is ready to progress.
 
-## 7. Check progress
+## 7. Plan and time a routine session
 
-- **History**: every session; filter by exercise; delete a mistake.
+On **Today**, tap **Plan session** beside a routine (for example, Legs). Set the weight, sets, and reps for each exercise. Targets are suggested from the latest logs, but you can edit them. Exercises with no history have no guessed starting weight. Tap **Save plan** to keep your targets on this device, or **Start planned session** to start the timer and work through the plan in the displayed order. Each exercise is logged one at a time; saving its sets moves you to the next exercise.
+
+Each routine section also has a session timer. Choose 30, 45, 60, 90, or 120 minutes and tap **Start timer**. Pause/resume while it is running, tap **Snooze 5 min** after it expires, or **Stop** to finish early or clear the alarm. A timer is saved in **History** when it expires or is stopped. Its duration is the elapsed time from start to finish, including pauses and snoozes; snoozing updates the existing entry instead of adding another one.
+
+In **Settings > Timer alert**, choose **Sound + vibration** or **Vibration only**. Vibration-only mode does not play alarm audio or show a timer notification. Vibration support depends on the device and browser.
+
+Keep the app open for the most reliable alarm. Mobile browsers may delay timers while the app is backgrounded or closed; this static app cannot guarantee a background alarm. Routine names organize exercises; this is not a weekday calendar or full weekly schedule. Adjust any suggestion to your ability and how you feel that day.
+
+## 8. Check progress
+
+- **History**: workout logs and completed routine timers; filter by exercise or routine timer. Tap **Edit** on a workout to correct its exercise, date/time, weight, set count, or reps. Delete an entry with **Delete**.
 - **Progress**: a chart of your estimated one-rep max. Going up means you're getting stronger,
   even when the weight didn't change.
 
-## 8. Choose your display mode
+## 9. Choose your display mode
 
 Go to **Settings > Display mode** and choose **Light**, **Dark**, or **System default**. System default
 follows your device's appearance setting. Your choice is saved on this device and included in backups.
+Choose **Sound + vibration** or **Vibration only** under **Timer alert** to control routine timer alarms.
 
-## 9. Reminders (optional)
+## 10. Reminders (optional)
 
 **Settings > Turn reminders on.** When you open the app and something is ready, you get a notification.
 Reminders only fire when the app is opened; there's no server sending messages.
 
-## 10. Back up your data (important)
+## 11. Back up your data (important)
 
 Your data lives only on this device. Go to **Settings > Export backup** every few weeks. To move to a new
 phone, export on the old one and use **Import backup** on the new one.
