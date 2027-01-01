@@ -459,7 +459,7 @@
       };
     });
     const fields = [];
-    const list = h('ol', { class: 'routine-plan-list' }, items.map(({ exercise, advice, target }, index) => {
+    const list = h('ol', { class: 'routine-plan-list' }, items.map(({ exercise, advice, target }) => {
       const weight = h('input', { type: 'number', inputmode: 'decimal', min: '0', max: '2000', step: '0.25',
         required: true, 'aria-label': exercise.name + ' weight (' + state.unit + ')',
         placeholder: target.weight === null ? 'Set starting weight' : '', value: target.weight ?? '' });
@@ -469,7 +469,7 @@
         required: true, 'aria-label': exercise.name + ' reps per set', value: target.reps });
       fields.push({ exercise, weight, sets, reps });
       return h('li', { class: 'routine-plan-item' },
-        h('strong', {}, (index + 1) + '. ' + exercise.name),
+        h('strong', {}, exercise.name),
         h('p', { class: 'muted' }, advice.message),
         h('div', { class: 'row routine-plan-fields' },
           h('div', { class: 'grow' }, h('label', {}, 'Weight (' + state.unit + ')'), weight),
