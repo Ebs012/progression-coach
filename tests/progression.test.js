@@ -1,11 +1,11 @@
 // Run with: node tests/progression.test.js   (no dependencies)
 const assert = require('assert');
-const P = require('../progression.js');
+const P = require('../src/progression.js');
+const { createSuite } = require('../scripts/test-support');
+const { test: t, finish } = createSuite();
 
 const ex = { repMin: 8, repMax: 12, targetSets: 3, increment: 2.5 };
 const log = (weight, sets) => ({ weight, sets });
-let n = 0;
-function t(name, fn) { fn(); n++; console.log('ok -', name); }
 
 t('no logs -> new', () => {
   assert.strictEqual(P.suggest(ex, []).status, 'new');
@@ -49,4 +49,4 @@ t('estimate1RM uses best set', () => {
 t('rounding to increment', () => {
   assert.strictEqual(P.roundTo(61.3, 2.5), 62.5);
 });
-console.log('\n' + n + ' tests passed');
+finish();

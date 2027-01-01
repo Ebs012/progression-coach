@@ -1,8 +1,8 @@
-// Run with: node addons/machine-busy-swap/swaps.test.js
+// Run with: node tests/swaps.test.js
 const assert = require('assert');
-const S = require('./swaps.js');
-let n = 0;
-function t(name, fn) { fn(); n++; console.log('ok -', name); }
+const S = require('../addons/machine-busy-swap/swaps.js');
+const { createSuite } = require('../scripts/test-support');
+const { test: t, finish } = createSuite();
 
 t('guesses muscle groups', () => {
   assert.strictEqual(S.guessMuscle('Bench Press'), 'chest');
@@ -31,4 +31,4 @@ t('unknown exercise returns no options unless muscle is chosen', () => {
 t('every muscle group has at least 4 options', () => {
   Object.keys(S.SWAPS).forEach((m) => assert.ok(S.SWAPS[m].length >= 4, m));
 });
-console.log('\n' + n + ' tests passed');
+finish();

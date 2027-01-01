@@ -1,8 +1,8 @@
 // Offline cache. Bump CACHE whenever you change any file so users get the update.
-const CACHE = 'progression-coach-v1.5.0';
-const FILES = ['./', 'index.html', 'styles.css', 'progression.js', 'app.js',
+const CACHE = 'progression-coach-v1.7.4';
+const FILES = ['./', 'index.html', 'src/styles.css', 'src/progression.js', 'src/routine-sessions.js', 'src/app.js',
   'addons/machine-busy-swap/swaps.js', 'addons/machine-busy-swap/swaps.css',
-  'manifest.webmanifest', 'icon.svg'];
+  'manifest.webmanifest', 'assets/icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

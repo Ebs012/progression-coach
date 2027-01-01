@@ -4,6 +4,37 @@ Format based on [Keep a Changelog](https://keepachangelog.com). Versions follow 
 When you ship a change, also bump `CACHE` in `sw.js` so installed apps update.
 
 ## [Unreleased]
+### Added
+- Add `npm test` to run all three existing test suites without installing dependencies.
+### Changed
+- Show per-file pass/fail counts and percentages in a summary table from `npm test`.
+- Keep generated QR codes in `marketing/` instead of the project root.
+- Keep test files together in `tests/` and put the test runner/support scripts in `scripts/`.
+- Group app source files under `src/` and the PWA icon under `assets/`.
+
+## [1.7.0] - 2027-01-01
+### Added
+- Save completed or stopped routine timer sessions to History; snoozes update the same session entry.
+- Timer alert preference for sound plus vibration or vibration only.
+- Search the in-app Help topics by keyword.
+### Changed
+- Refresh the app’s color accents, gradients, and cards across light and dark themes.
+- Keep starter exercises on the first-run Welcome screen; Settings focuses on adding custom exercises and managing saved exercises.
+
+## [1.6.3] - 2026-12-31
+### Fixed
+- Handle special-character routine names safely in routine grouping and saved plans.
+
+## [1.6.2] - 2026-12-31
+### Changed
+- Update the first-run guide and clarify timer notification limitations.
+- Keep timer notifications available even if sound playback is unsupported.
+
+## [1.6.1] - 2026-12-31
+### Added
+- Per-routine timers with pause, five-minute snooze, stop, and best-effort sound/vibration/notification alerts.
+- Editable, saved routine plans for weight, sets, and reps, with ordered live workout progression and next-exercise prompts.
+- Distinct color accents for routine sections in light and dark themes.
 
 ## [1.5.0] - 2026-12-19
 ### Added
