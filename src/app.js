@@ -368,6 +368,7 @@
 
   /* ---------- Today ---------- */
   const BADGE = { new: 'New', increase_weight: 'Add weight', add_set: 'Add a set', add_reps: 'Add reps', repeat: 'Repeat', deload: 'Deload' };
+  const expandedRoutines = new Set();
 
   function readyList() {
     return state.exercises.filter((e) => {
@@ -407,7 +408,7 @@
     if (ready.length) {
       root.append(h('div', { class: 'banner' }, ready.length + (ready.length === 1 ? ' exercise is' : ' exercises are') + ' ready to progress!'));
     }
-    root.append(h('p', { class: 'muted' }, 'Set a timer for a routine or plan an ordered workout with suggested, editable targets.'));
+    root.append(h('p', { class: 'muted' }, 'Expand a routine to view exercises, plan a session, or start its timer.'));
     const groups = Object.create(null);
     state.exercises.forEach((e) => { (groups[e.routine] = groups[e.routine] || []).push(e); });
     Object.keys(groups).sort().forEach((routine, index) => {
@@ -421,13 +422,26 @@
           if (opening) renderRoutinePlan(routine, groups[routine], planSlot);
           else planSlot.replaceChildren();
         } }, 'Plan session');
-      const section = h('section', { class: 'routine-section routine-tone-' + (index % 4) },
-        h('div', { class: 'row between routine-heading' }, h('h2', {}, routine), planButton));
-      section.append(routineTimerControl(routine), planSlot);
+      const body = h('div', { class: 'routine-body' },
+        h('div', { class: 'row between routine-heading' }, planButton),
+        routineTimerControl(routine),
+        planSlot);
+      const section = h('details', {
+        class: 'routine-section routine-tone-' + (index % 4),
+        open: expandedRoutines.has(routine),
+        ontoggle: (ev) => {
+          if (ev.currentTarget.open) expandedRoutines.add(routine);
+          else expandedRoutines.delete(routine);
+        }
+      },
+      h('summary', { class: 'routine-summary' },
+        h('span', { class: 'routine-summary-heading', role: 'heading', 'aria-level': '2' }, routine),
+        h('span', { class: 'routine-count muted' }, groups[routine].length + (groups[routine].length === 1 ? ' exercise' : ' exercises'))),
+      body);
       groups[routine].forEach((ex) => {
         const sg = suggestFor(ex);
         const logs = logsFor(ex.id), last = logs[logs.length - 1];
-        section.append(h('div', { class: 'card routine-exercise' },
+        body.append(h('div', { class: 'card routine-exercise' },
           h('div', { class: 'row between' },
             h('h3', {}, ex.name),
             h('span', {},

@@ -1,6 +1,6 @@
 {
   "name": "progression-coach",
-  "version": "1.7.0",
+  "version": "1.7.2",
   "private": true,
   "scripts": {
     "test": "node scripts/test-runner.js"

@@ -52,6 +52,8 @@ guess that looks wrong.
 
 ## 6. Read your Today screen
 
+Exercises on Today are grouped into collapsible routine sections. Expand a routine to see its exercises, timer, and plan controls.
+
 | Tag | Meaning |
 |---|---|
 | **Add weight** | You hit the top of your rep range on every set. Go heavier next time. |
@@ -65,7 +67,7 @@ A green banner appears when something is ready to progress.
 
 ## 7. Plan and time a routine session
 
-On **Today**, tap **Plan session** beside a routine (for example, Legs). Set the weight, sets, and reps for each exercise. Targets are suggested from the latest logs, but you can edit them. Exercises with no history have no guessed starting weight. Tap **Save plan** to keep your targets on this device, or **Start planned session** to start the timer and work through the plan in the displayed order. Each exercise is logged one at a time; saving its sets moves you to the next exercise.
+On **Today**, expand a routine (for example, Legs) and tap **Plan session**. Set the weight, sets, and reps for each exercise. Targets are suggested from the latest logs, but you can edit them. Exercises with no history have no guessed starting weight. Tap **Save plan** to keep your targets on this device, or **Start planned session** to start the timer and work through the plan in the displayed order. Each exercise is logged one at a time; saving its sets moves you to the next exercise.
 
 Each routine section also has a session timer. Choose 30, 45, 60, 90, or 120 minutes and tap **Start timer**. Pause/resume while it is running, tap **Snooze 5 min** after it expires, or **Stop** to finish early or clear the alarm. A timer is saved in **History** when it expires or is stopped. Its duration is the elapsed time from start to finish, including pauses and snoozes; snoozing updates the existing entry instead of adding another one.
 

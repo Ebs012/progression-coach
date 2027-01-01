@@ -5,6 +5,11 @@ When you ship a change, also bump `CACHE` in `sw.js` so installed apps update.
 
 ## [Unreleased]
 
+## [1.7.2] - 2027-01-01
+
+### Changed
+- Collapse Today exercises into expandable routine sections to reduce clutter.
+
 ## [1.7.1] - 2027-01-01
 
 ### Added
